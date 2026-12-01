@@ -28,13 +28,13 @@ def normalize_ext(ext: str) -> str:
     Raises
     ------
     StepUpError
-        When the extension is one of `RESERVED_EXTS`.
+        When the extension is one of `RESERVED_EXTS`, in any case.
     """
     if ext == "":
         ext = ".sh"
     elif not ext.startswith("."):
         ext = f".{ext}"
-    if ext in RESERVED_EXTS:
+    if ext.lower() in RESERVED_EXTS:
         raise StepUpError(
             f"Invalid extension {ext!r}. Must not be one of: {', '.join(RESERVED_EXTS)}."
         )

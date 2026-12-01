@@ -67,6 +67,8 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
 - The error of `sbatch()` for an invalid `ext` also lists `.ret` as a reserved extension,
   and the error for an invalid `onchange` lists the allowed policies.
 - `sq-sbatch-and-wait` rejects the same extensions as `sbatch()`, with a usage error.
+- `sbatch()` and `sq-sbatch-and-wait` reject a reserved extension in any case, e.g. `.LOG`,
+  because the default file systems of macOS and Windows do not distinguish case.
 - An invalid value of `STEPUP_QUEUE_ONCHANGE` is reported as an error,
   instead of being treated as `raise`.
 - A negative value of a timeout, polling interval or retry delay is reported as an error,

@@ -46,7 +46,7 @@ def test_sbatch_normalize_ext(run_calls: list[RunCall], ext: str, expected: str)
     assert ("--ext" in run_calls[0].command) == (expected != ".sh")
 
 
-@pytest.mark.parametrize("ext", [".log", "out", ".err", ".ret"])
+@pytest.mark.parametrize("ext", [".log", "out", ".err", ".ret", ".LOG", "Out"])
 def test_sbatch_invalid_ext(run_calls: list[RunCall], ext: str):
     with pytest.raises(StepUpError, match=r"Invalid extension .* \.log, \.out, \.err, \.ret\."):
         api_mod.sbatch("job", ext=ext)
