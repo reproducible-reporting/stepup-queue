@@ -2,14 +2,12 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 """Tests for stepup.queue.env_vars."""
 
-import re
-
 import pytest
 
 from stepup.core.exceptions import ConfigError, StepUpError
 from stepup.core.path import Path
 from stepup.core.pytest import EnvVarTests, run_stepup_config
-from stepup.queue.env_vars import non_negative_int, onchange_policy, read_env_var
+from stepup.queue.env_vars import onchange_policy, read_env_var
 
 
 class TestEnvVars(EnvVarTests):
@@ -26,20 +24,6 @@ def test_onchange_policy(value):
 def test_onchange_policy_invalid(value):
     with pytest.raises(StepUpError, match="must be one of raise, resubmit, ignore"):
         onchange_policy(value)
-
-
-@pytest.mark.parametrize(("value", "expected"), [("0", 0), ("30", 30)])
-def test_non_negative_int(value, expected):
-    assert non_negative_int(value) == expected
-
-
-@pytest.mark.parametrize(
-    ("value", "message"),
-    [("-1", "must not be negative: '-1'"), ("1.5", "not an integer: '1.5'"), ("", "not an")],
-)
-def test_non_negative_int_invalid(value, message):
-    with pytest.raises(StepUpError, match=re.escape(message)):
-        non_negative_int(value)
 
 
 def test_read_env_var_default(monkeypatch):

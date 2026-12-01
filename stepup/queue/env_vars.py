@@ -9,9 +9,10 @@ so that `stepup config` lists them and checks their values.
 import os
 from typing import Any
 
-from stepup.core.converters import positive_int
+from stepup.core.converters import non_negative_int, positive_int
 from stepup.core.env_vars import EnvVarInfo, EnvVarRegistry
-from stepup.core.exceptions import ConfigError, StepUpError
+from stepup.core.exceptions import StepUpError
+from stepup.core.extapi import convert_env_var
 
 __all__ = ("ONCHANGE_POLICIES", "env_vars", "onchange_policy", "read_env_var")
 
@@ -41,33 +42,6 @@ def onchange_policy(value: str) -> str:
     if value not in ONCHANGE_POLICIES:
         raise StepUpError(f"must be one of {', '.join(ONCHANGE_POLICIES)}, got {value!r}")
     return value
-
-
-def non_negative_int(value: str) -> int:
-    """Convert a string to an integer, requiring it to be zero or positive.
-
-    Parameters
-    ----------
-    value
-        The value to convert, e.g. `"30"`.
-
-    Returns
-    -------
-    number
-        The non-negative integer.
-
-    Raises
-    ------
-    StepUpError
-        If the value is not an integer or is negative.
-    """
-    try:
-        number = int(value)
-    except ValueError as exc:
-        raise StepUpError(f"not an integer: {value!r}") from exc
-    if number < 0:
-        raise StepUpError(f"must not be negative: {value!r}")
-    return number
 
 
 _ENV_VARS = {
@@ -111,11 +85,7 @@ def read_env_var(name: str, default: str) -> Any:
     ConfigError
         When the validator rejects the value.
     """
-    value = os.getenv(name, default)
     validator = _ENV_VARS[name].validator
     if validator is None:
-        return value
-    try:
-        return validator(value)
-    except ValueError as exc:
-        raise ConfigError(f"Invalid value of {name}: {exc}") from exc
+        return os.getenv(name, default)
+    return convert_env_var(name, default, validator, do_amend=False)
