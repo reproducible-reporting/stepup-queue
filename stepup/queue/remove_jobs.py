@@ -93,7 +93,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         default=[Path(".")],
         type=Path,
         help="Paths to the jobs to remove. Subdirectories are searched recursively. "
-        "If not specified, the current directory is used.",
+        "When omitted, the current directory is searched.",
     )
     parser.add_argument(
         "-c",

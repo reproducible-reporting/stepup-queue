@@ -45,7 +45,7 @@ def normalize_ext(ext: str, name: str) -> str:
     return ext
 
 
-def check_complete(complete: str | None, name: str) -> str | None:
+def check_complete(complete: str | None, name: str):
     """Check the command that tells whether the outputs of a job are complete.
 
     An empty command is rejected because it succeeds, so it would always keep the job.
@@ -57,11 +57,6 @@ def check_complete(complete: str | None, name: str) -> str | None:
     name
         The name of the argument, used in the error message.
 
-    Returns
-    -------
-    complete
-        The command, unchanged.
-
     Raises
     ------
     StepUpError
@@ -69,4 +64,3 @@ def check_complete(complete: str | None, name: str) -> str | None:
     """
     if complete is not None and complete.strip() == "":
         raise StepUpError(f"`{name}` must not be empty, got {complete!r}.")
-    return complete
