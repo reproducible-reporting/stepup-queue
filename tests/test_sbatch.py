@@ -10,13 +10,14 @@ import pytest
 
 pytest.importorskip("fcntl", reason="sq-sbatch-and-wait needs a POSIX system.")
 
-from stepup.core.exceptions import StepUpError
+from stepup.core.exceptions import ReportedError
 from stepup.core.path import Path
 from stepup.queue import sbatch as sbatch_mod
 from stepup.queue.log import (
     FIRST_LINE,
     InpDigestError,
     InterruptedSubmissionError,
+    LogError,
     init_log,
     log_status,
     read_log,
@@ -28,6 +29,8 @@ from stepup.queue.sbatch import (
     RE_SBATCH_STDERR,
     RE_SBATCH_STDOUT,
     UNSUPPORTED_DIRECTIVES,
+    JobError,
+    JobScriptError,
     _read_or_poll_status,
     cached_run,
     cancel_and_wait,
@@ -36,6 +39,8 @@ from stepup.queue.sbatch import (
     make_cache_header,
     parse_cache_header,
     parse_sacct_out,
+    polling_range,
+    retry_delay_range,
     rndsleep,
     submit_job,
     submit_once_and_wait,
@@ -196,13 +201,15 @@ def test_get_status_without_cluster(path_tmp: Path, monkeypatch):
 
     monkeypatch.setattr(sbatch_mod, "cached_run", fake_cached_run)
     monkeypatch.setenv("STEPUP_ROOT", path_tmp)
+    monkeypatch.setenv("STEPUP_QUEUE_SACCT_START_TIME", "now-3days")
+    monkeypatch.setenv("STEPUP_QUEUE_CACHE_TIMEOUT", "17")
     (path_tmp / "job").mkdir()
     monkeypatch.chdir(path_tmp / "job")
     assert get_status(40754228, None, True) == (100.0, "COMPLETED", True)
     command, path_out, cache_timeout, first = calls[0]
-    assert command == f"sacct -o 'jobid,state' -PXn -S {sbatch_mod.SACCT_START}"
+    assert command == "sacct -o 'jobid,state' -PXn -S now-3days"
     assert path_out == "../.stepup/queue/sbatch_wait_sacct.out"
-    assert cache_timeout == sbatch_mod.CACHE_TIMEOUT
+    assert cache_timeout == 17
     assert first is True
 
 
@@ -425,21 +432,21 @@ def fake_sbatch(monkeypatch) -> list[dict]:
 def test_submit_job_not_executable(path_tmp: Path, monkeypatch):
     write_job_script(path_tmp, executable=False)
     monkeypatch.chdir(path_tmp)
-    with pytest.raises(ValueError, match="must be executable"):
+    with pytest.raises(JobScriptError, match="must be executable"):
         submit_job(".sh")
 
 
 def test_submit_job_no_shebang(path_tmp: Path, monkeypatch):
     write_job_script(path_tmp, "echo hello\n")
     monkeypatch.chdir(path_tmp)
-    with pytest.raises(ValueError, match="shebang"):
+    with pytest.raises(JobScriptError, match="shebang"):
         submit_job(".sh")
 
 
 def test_submit_job_empty_script(path_tmp: Path, monkeypatch):
     write_job_script(path_tmp, "")
     monkeypatch.chdir(path_tmp)
-    with pytest.raises(ValueError, match="shebang"):
+    with pytest.raises(JobScriptError, match="shebang"):
         submit_job(".sh")
 
 
@@ -458,7 +465,7 @@ def test_submit_job_empty_script(path_tmp: Path, monkeypatch):
 def test_submit_job_rejected_directives(path_tmp: Path, monkeypatch, directive: str, message: str):
     write_job_script(path_tmp, f"#!/usr/bin/env bash\n{directive}\n\necho hello\n")
     monkeypatch.chdir(path_tmp)
-    with pytest.raises(ValueError, match=message):
+    with pytest.raises(JobScriptError, match=message):
         submit_job(".sh")
 
 
@@ -525,10 +532,8 @@ def test_submit_job_retry(path_tmp: Path, monkeypatch, capsys, fake_sleep: list[
     assert submit_job(".sh") == "40754228"
     assert len(attempts) == 3
     assert len(fake_sleep) == 2
-    assert all(
-        sbatch_mod.SBATCH_RETRY_DELAY_MIN <= delay <= sbatch_mod.SBATCH_RETRY_DELAY_MAX
-        for delay in fake_sleep
-    )
+    delay_min, delay_max = retry_delay_range()
+    assert all(delay_min <= delay <= delay_max for delay in fake_sleep)
     captured = capsys.readouterr()
     assert captured.err.count("sbatch: busy") == 2
     assert captured.err.count("Retrying in") == 2
@@ -537,13 +542,13 @@ def test_submit_job_retry(path_tmp: Path, monkeypatch, capsys, fake_sleep: list[
 def test_submit_job_gives_up(path_tmp: Path, monkeypatch, capsys, fake_sleep: list[float]):
     write_job_script(path_tmp)
     monkeypatch.chdir(path_tmp)
-    monkeypatch.setattr(sbatch_mod, "SBATCH_RETRY_NUM", 3)
+    monkeypatch.setenv("STEPUP_QUEUE_RETRY_NUM", "3")
     monkeypatch.setattr(
         sbatch_mod,
         "run_subprocess",
         lambda command, **kwargs: subprocess.CompletedProcess(command, 1, stdout="", stderr=None),
     )
-    with pytest.raises(RuntimeError, match="sbatch failed 3 times"):
+    with pytest.raises(JobError, match="sbatch failed 3 times"):
         submit_job(".sh")
 
 
@@ -552,21 +557,23 @@ def test_submit_job_no_sleep_after_last_attempt(
 ):
     write_job_script(path_tmp)
     monkeypatch.chdir(path_tmp)
-    monkeypatch.setattr(sbatch_mod, "SBATCH_RETRY_NUM", 3)
+    monkeypatch.setenv("STEPUP_QUEUE_RETRY_NUM", "3")
     monkeypatch.setattr(
         sbatch_mod,
         "run_subprocess",
         lambda command, **kwargs: subprocess.CompletedProcess(command, 1, stdout="", stderr=""),
     )
-    with pytest.raises(RuntimeError):
+    with pytest.raises(JobError):
         submit_job(".sh")
     assert len(fake_sleep) == 2
 
 
-def test_retry_delay_range_is_clipped():
+def test_retry_delay_range_is_clipped(monkeypatch):
     # Without the clipping, setting only STEPUP_QUEUE_RETRY_DELAY_MIN above the default maximum
     # would make random.randint raise in the middle of the retry loop.
-    assert sbatch_mod.SBATCH_RETRY_DELAY_MAX >= sbatch_mod.SBATCH_RETRY_DELAY_MIN
+    monkeypatch.setenv("STEPUP_QUEUE_RETRY_DELAY_MIN", "500")
+    monkeypatch.delenv("STEPUP_QUEUE_RETRY_DELAY_MAX", raising=False)
+    assert retry_delay_range() == (500, 500)
 
 
 #
@@ -575,13 +582,17 @@ def test_retry_delay_range_is_clipped():
 
 
 def test_rndsleep(monkeypatch, fake_sleep: list[float]):
+    monkeypatch.setenv("STEPUP_QUEUE_POLLING_MIN", "3")
+    monkeypatch.setenv("STEPUP_QUEUE_POLLING_MAX", "4")
     rndsleep()
     assert len(fake_sleep) == 1
-    assert sbatch_mod.POLLING_MIN <= fake_sleep[0] <= sbatch_mod.POLLING_MAX
+    assert 3 <= fake_sleep[0] <= 4
 
 
-def test_polling_range_is_clipped():
-    assert sbatch_mod.POLLING_MAX >= sbatch_mod.POLLING_MIN
+def test_polling_range_is_clipped(monkeypatch):
+    monkeypatch.setenv("STEPUP_QUEUE_POLLING_MIN", "30")
+    monkeypatch.setenv("STEPUP_QUEUE_POLLING_MAX", "20")
+    assert polling_range() == (30, 30)
 
 
 #
@@ -683,7 +694,7 @@ def test_read_or_poll_status_unlisted_timeout(path_log: Path, monkeypatch):
     monkeypatch.setattr(sbatch_mod, "get_status", lambda *args: (time.time(), "unlisted", True))
     args = (40754228, "joltik", [], path_log, "RUNNING", False)
     assert _read_or_poll_status(time.time(), *args)[1] is False
-    old = time.time() - sbatch_mod.UNLISTED_TIMEOUT - 1
+    old = time.time() - sbatch_mod.unlisted_timeout() - 1
     assert _read_or_poll_status(old, *args)[1] is True
 
 
@@ -717,7 +728,7 @@ def no_polling_delay(monkeypatch):
 def test_submit_once_and_wait_no_inp_digest(path_tmp: Path, monkeypatch):
     monkeypatch.delenv("STEPUP_STEP_INP_DIGEST", raising=False)
     monkeypatch.chdir(path_tmp)
-    with pytest.raises(ValueError, match="STEPUP_STEP_INP_DIGEST is not set"):
+    with pytest.raises(ReportedError, match="STEPUP_STEP_INP_DIGEST is not set"):
         submit_once_and_wait(".sh")
 
 
@@ -822,7 +833,7 @@ def test_submit_once_and_wait_removes_log_of_rejected_script(
     # so its marker must not block the next attempt.
     write_job_script(path_tmp, "echo hello\n")
     monkeypatch.chdir(path_tmp)
-    with pytest.raises(ValueError, match="shebang"):
+    with pytest.raises(JobScriptError, match="shebang"):
         submit_once_and_wait(".sh")
     assert not (path_tmp / "slurmjob.log").exists()
 
@@ -876,7 +887,7 @@ def test_submit_once_and_wait_bad_first_status(path_tmp: Path, monkeypatch, inp_
     path_log = path_tmp / "slurmjob.log"
     init_log(path_log, INP_DIGEST)
     log_status(path_log, "RUNNING")
-    with pytest.raises(ValueError, match="Expected 'Submitted' in log"):
+    with pytest.raises(LogError, match="Expected 'Submitted' in log"):
         submit_once_and_wait(".sh")
 
 
@@ -888,7 +899,7 @@ def test_submit_once_and_wait_failed_job(
     monkeypatch.chdir(path_tmp)
     path_log = setup_log(path_tmp)
     log_status(path_log, status)
-    with pytest.raises(RuntimeError, match=f"Job ended with status '{status}'"):
+    with pytest.raises(JobError, match=f"Job ended with status '{status}'"):
         submit_once_and_wait(".sh")
 
 
@@ -899,7 +910,7 @@ def test_submit_once_and_wait_nonzero_return_code(
     monkeypatch.chdir(path_tmp)
     setup_log(path_tmp, "COMPLETED")
     (path_tmp / "slurmjob.ret").write_text("3\n")
-    with pytest.raises(RuntimeError, match="return code 3"):
+    with pytest.raises(JobError, match="return code 3"):
         submit_once_and_wait(".sh")
 
 
@@ -910,7 +921,7 @@ def test_submit_once_and_wait_unparsable_return_code(
     monkeypatch.chdir(path_tmp)
     setup_log(path_tmp, "COMPLETED")
     (path_tmp / "slurmjob.ret").write_text("")
-    with pytest.raises(ValueError, match="Could not parse return code"):
+    with pytest.raises(JobError, match="Could not parse return code"):
         submit_once_and_wait(".sh")
 
 
@@ -929,6 +940,18 @@ def test_submit_once_and_wait_missing_return_code_file(
 #
 # The sq-sbatch-and-wait entry point
 #
+
+
+def main_error(capsys: pytest.CaptureFixture, argv: list[str]) -> str:
+    """Run `main()`, check that it reports an error without a traceback, and return the message."""
+    with pytest.raises(SystemExit) as exc_info:
+        sbatch_mod.main(argv)
+    assert exc_info.value.code == 1
+    err = capsys.readouterr().err
+    assert "Traceback" not in err
+    prefix = "sq-sbatch-and-wait: error: "
+    assert err.startswith(prefix)
+    return err.removeprefix(prefix)
 
 
 @pytest.fixture
@@ -994,10 +1017,10 @@ def test_main_onchange_invalid(monkeypatch):
         sbatch_mod.main(["--onchange=whatever"])
 
 
-def test_main_onchange_invalid_env(fake_submit: list[tuple], monkeypatch):
+def test_main_onchange_invalid_env(fake_submit: list[tuple], monkeypatch, capsys):
     monkeypatch.setenv("STEPUP_QUEUE_ONCHANGE", "whatever")
-    with pytest.raises(StepUpError, match="Invalid value of STEPUP_QUEUE_ONCHANGE"):
-        sbatch_mod.main([])
+    assert main_error(capsys, []).startswith("Invalid value of STEPUP_QUEUE_ONCHANGE")
+    assert fake_submit == []
     assert fake_submit == []
 
 
@@ -1079,7 +1102,7 @@ def test_main_resubmit_finished_job(
 
 
 def test_main_resubmit_interrupted_submission(
-    path_tmp: Path, monkeypatch, fake_scancel: list[str], fake_resubmit: list[tuple]
+    path_tmp: Path, monkeypatch, capsys, fake_scancel: list[str], fake_resubmit: list[tuple]
 ):
     # The job ID of an interrupted submission is unknown,
     # so the log must not be removed as if there were nothing to cancel.
@@ -1087,8 +1110,7 @@ def test_main_resubmit_interrupted_submission(
     path_log = path_tmp / "slurmjob.log"
     init_log(path_log, OTHER_DIGEST)
     log_status(path_log, "Submitting")
-    with pytest.raises(InterruptedSubmissionError):
-        sbatch_mod.main(["--onchange=resubmit"])
+    assert main_error(capsys, ["--onchange=resubmit"]).startswith("No job ID was recorded in")
     assert fake_scancel == []
     assert path_log.is_file()
 
@@ -1208,7 +1230,7 @@ def test_keep_complete_job_interrupted_submission(
 def test_keep_complete_job_no_inp_digest(path_tmp: Path, monkeypatch, fake_commands: list[str]):
     monkeypatch.delenv("STEPUP_STEP_INP_DIGEST", raising=False)
     monkeypatch.chdir(path_tmp)
-    with pytest.raises(ValueError, match="STEPUP_STEP_INP_DIGEST is not set"):
+    with pytest.raises(ReportedError, match="STEPUP_STEP_INP_DIGEST is not set"):
         keep_complete_job("true")
 
 
@@ -1287,14 +1309,26 @@ def test_main_complete_raise_keeps_complete_job(
 
 
 def test_main_complete_raise_incomplete_job(
+    path_tmp: Path, monkeypatch, capsys, inp_digest, fake_commands: list[str]
+):
+    write_job_script(path_tmp)
+    monkeypatch.chdir(path_tmp)
+    setup_log(path_tmp, "COMPLETED", digest=OTHER_DIGEST)
+    message = main_error(capsys, ["--onchange=raise", "--complete=false"])
+    assert message.startswith("The second line of the log contains the wrong input digest.")
+    assert fake_commands == ["false"]
+
+
+def test_main_complete_raise_incomplete_job_debug(
     path_tmp: Path, monkeypatch, inp_digest, fake_commands: list[str]
 ):
+    # With STEPUP_DEBUG, the error keeps its traceback, to show where it was raised.
+    monkeypatch.setenv("STEPUP_DEBUG", "1")
     write_job_script(path_tmp)
     monkeypatch.chdir(path_tmp)
     setup_log(path_tmp, "COMPLETED", digest=OTHER_DIGEST)
     with pytest.raises(InpDigestError):
         sbatch_mod.main(["--onchange=raise", "--complete=false"])
-    assert fake_commands == ["false"]
 
 
 def test_main_complete_ignore(path_tmp: Path, monkeypatch, inp_digest, fake_commands: list[str]):
@@ -1309,14 +1343,14 @@ def test_main_complete_ignore(path_tmp: Path, monkeypatch, inp_digest, fake_comm
 
 
 def test_main_complete_failed_job(
-    path_tmp: Path, monkeypatch, inp_digest, fake_commands: list[str]
+    path_tmp: Path, monkeypatch, capsys, inp_digest, fake_commands: list[str]
 ):
     # Keeping a job does not hide its failure.
     write_job_script(path_tmp)
     monkeypatch.chdir(path_tmp)
     setup_log(path_tmp, "FAILED", digest=OTHER_DIGEST)
-    with pytest.raises(RuntimeError, match="Job ended with status 'FAILED'"):
-        sbatch_mod.main(["--onchange=resubmit", "--complete=true"])
+    message = main_error(capsys, ["--onchange=resubmit", "--complete=true"])
+    assert message == "Job ended with status 'FAILED'.\n"
     assert fake_commands == ["true"]
 
 
@@ -1353,7 +1387,7 @@ def test_cancel_and_wait_ignores_scancel_failure(monkeypatch, no_polling_delay):
 
 def test_cancel_and_wait_timeout(monkeypatch, fake_scancel: list[str], no_polling_delay):
     # A job that never stops must not be replaced by a new job in the same directory.
-    monkeypatch.setattr(sbatch_mod, "CANCEL_TIMEOUT", 0)
+    monkeypatch.setenv("STEPUP_QUEUE_CANCEL_TIMEOUT", "0")
     monkeypatch.setattr(sbatch_mod, "get_status", fake_poller(["RUNNING"]))
-    with pytest.raises(RuntimeError, match="still reported as 'RUNNING'"):
+    with pytest.raises(JobError, match="still reported as 'RUNNING'"):
         cancel_and_wait(40754228, None)

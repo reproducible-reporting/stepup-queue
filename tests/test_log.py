@@ -6,11 +6,13 @@ from datetime import datetime
 
 import pytest
 
+from stepup.core.exceptions import ReportedError
 from stepup.core.path import Path
 from stepup.queue.log import (
     FIRST_LINE,
     InpDigestError,
     InterruptedSubmissionError,
+    LogError,
     NoSubmissionError,
     check_log_inp_digest,
     check_log_version,
@@ -49,7 +51,7 @@ def write_log(path_log: Path, text: str) -> Path:
 
 def test_check_log_version():
     check_log_version(LOG_EXAMPLE.splitlines()[0])
-    with pytest.raises(ValueError):
+    with pytest.raises(LogError):
         check_log_version("StepUp Queue sbatch wait log format version 1")
 
 
@@ -59,12 +61,16 @@ def test_check_log_inp_digest():
         check_log_inp_digest(INP_DIGEST, OTHER_DIGEST)
 
 
-@pytest.mark.parametrize("error", [InpDigestError, InterruptedSubmissionError, NoSubmissionError])
+@pytest.mark.parametrize(
+    "error", [LogError, InpDigestError, InterruptedSubmissionError, NoSubmissionError]
+)
 def test_log_errors_are_value_errors(error):
     # `sbatch.py` catches these errors specifically,
     # while `cancel_jobs.py` and `remove_jobs.py` catch `ValueError` to skip unreadable logs.
     # Both rely on this relation.
     assert issubclass(error, ValueError)
+    # A console script reports them as a message without a traceback.
+    assert issubclass(error, ReportedError)
 
 
 #
@@ -108,19 +114,19 @@ def test_log_status_roundtrip(path_tmp: Path):
 
 def test_read_log_empty_file(path_tmp: Path):
     path_log = write_log(path_tmp / "slurmjob.log", "")
-    with pytest.raises(ValueError, match="empty"):
+    with pytest.raises(LogError, match="empty"):
         read_log(path_log)
 
 
 def test_read_log_without_inp_digest(path_tmp: Path):
     path_log = write_log(path_tmp / "slurmjob.log", f"{FIRST_LINE}\n")
-    with pytest.raises(ValueError, match="no input digest"):
+    with pytest.raises(LogError, match="no input digest"):
         read_log(path_log)
 
 
 def test_read_log_wrong_version(path_tmp: Path):
     path_log = write_log(path_tmp / "slurmjob.log", f"other format\n{INP_DIGEST}\n")
-    with pytest.raises(ValueError, match="first line of the log is wrong"):
+    with pytest.raises(LogError, match="first line of the log is wrong"):
         read_log(path_log)
 
 
@@ -154,7 +160,7 @@ def test_read_log_keeps_blank_lines(path_tmp: Path):
     path_log = write_log(path_tmp / "slurmjob.log", LOG_EXAMPLE + "\n")
     lines = read_log(path_log, INP_DIGEST)
     assert lines[-1] == ""
-    with pytest.raises(ValueError, match="Expected a status in log"):
+    with pytest.raises(LogError, match="Expected a status in log"):
         read_status(lines[-1:])
 
 
@@ -190,12 +196,12 @@ def test_read_status_keeps_status_arguments():
 
 
 def test_read_status_without_status():
-    with pytest.raises(ValueError, match="Expected a status in log"):
+    with pytest.raises(LogError, match="Expected a status in log"):
         read_status(["2026-01-01T00:15:46.452136"])
 
 
 def test_read_status_bad_timestamp():
-    with pytest.raises(ValueError):
+    with pytest.raises(LogError, match="Expected a timestamp in log"):
         read_status(["not-a-timestamp PENDING"])
 
 
@@ -258,7 +264,7 @@ def test_read_jobid_cluster_status_not_submitted(path_tmp: Path):
         path_tmp / "slurmjob.log",
         f"{FIRST_LINE}\n{INP_DIGEST}\n2026-01-01T00:15:08.451402 Resumed 40754228\n",
     )
-    with pytest.raises(ValueError, match="No 'Submitted' on status line"):
+    with pytest.raises(LogError, match="No 'Submitted' on status line"):
         read_jobid_cluster_status(path_log)
 
 
@@ -273,7 +279,7 @@ def test_read_jobid_cluster_status_wrong_word_count(path_tmp: Path, first_status
     path_log = write_log(
         path_tmp / "slurmjob.log", f"{FIRST_LINE}\n{INP_DIGEST}\n{first_status_line}\n"
     )
-    with pytest.raises(ValueError, match="Could not read job ID"):
+    with pytest.raises(LogError, match="Could not read job ID"):
         read_jobid_cluster_status(path_log)
 
 
@@ -301,7 +307,7 @@ def test_read_jobid_cluster_status_unparsable_jobid(path_tmp: Path):
         f"2026-01-01T00:15:07.451402 Submitting\n"
         "2026-01-01T00:15:08.451402 Submitted x;y;z\n",
     )
-    with pytest.raises(ValueError, match="Cannot parse sbatch output"):
+    with pytest.raises(LogError, match="Could not read job ID from status line"):
         read_jobid_cluster_status(path_log)
 
 
@@ -319,13 +325,13 @@ def test_update_log_inp_digest(path_tmp: Path):
 def test_update_log_inp_digest_no_digest(path_tmp: Path):
     path_log = path_tmp / "slurmjob.log"
     path_log.write_text("StepUp Queue sbatch wait log format version 2\n")
-    with pytest.raises(ValueError, match="no input digest"):
+    with pytest.raises(LogError, match="no input digest"):
         update_log_inp_digest(path_log, "new")
 
 
 def test_update_log_inp_digest_wrong_version(path_tmp: Path):
     path_log = path_tmp / "slurmjob.log"
     path_log.write_text("Some other file\nold\n")
-    with pytest.raises(ValueError, match="first line of the log is wrong"):
+    with pytest.raises(LogError, match="first line of the log is wrong"):
         update_log_inp_digest(path_log, "new")
     assert path_log.read_text() == "Some other file\nold\n"

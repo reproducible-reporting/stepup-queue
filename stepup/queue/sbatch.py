@@ -13,8 +13,8 @@ import time
 from collections.abc import Sequence
 from datetime import datetime
 
-from stepup.core.exceptions import StepUpError
-from stepup.core.extapi import record_subprocess, run_subprocess
+from stepup.core.exceptions import ReportedError, StepUpError
+from stepup.core.extapi import console_script, record_subprocess, run_subprocess
 from stepup.core.path import Path, get_root
 
 from .env_vars import ONCHANGE_POLICIES, read_env_var
@@ -22,6 +22,7 @@ from .jobscript import DEFAULT_EXT, RESERVED_EXTS, check_complete, normalize_ext
 from .log import (
     InpDigestError,
     InterruptedSubmissionError,
+    LogError,
     NoSubmissionError,
     init_log,
     log_status,
@@ -43,24 +44,79 @@ except ImportError as exc:
 __all__ = ("main",)
 
 
-SBATCH_RETRY_NUM = read_env_var("STEPUP_QUEUE_RETRY_NUM", "5")
-SBATCH_RETRY_DELAY_MIN = read_env_var("STEPUP_QUEUE_RETRY_DELAY_MIN", "60")
-SBATCH_RETRY_DELAY_MAX = max(
-    read_env_var("STEPUP_QUEUE_RETRY_DELAY_MAX", "120"), SBATCH_RETRY_DELAY_MIN
-)
-CACHE_TIMEOUT = read_env_var("STEPUP_QUEUE_CACHE_TIMEOUT", "30")
-POLLING_MIN = read_env_var("STEPUP_QUEUE_POLLING_MIN", "10")
-POLLING_MAX = max(read_env_var("STEPUP_QUEUE_POLLING_MAX", "20"), POLLING_MIN)
-SACCT_START = read_env_var("STEPUP_QUEUE_SACCT_START_TIME", "now-7days")
-UNLISTED_TIMEOUT = read_env_var("STEPUP_QUEUE_UNLISTED_TIMEOUT", "600")
-CANCEL_TIMEOUT = read_env_var("STEPUP_QUEUE_CANCEL_TIMEOUT", "600")
+class JobScriptError(ReportedError, ValueError):
+    """The job script cannot be submitted by StepUp Queue."""
+
+
+class JobError(ReportedError, RuntimeError):
+    """The job could not be submitted or cancelled, or it did not complete successfully."""
+
+
+#
+# Settings from environment variables
+#
+# They are read when they are needed, not when the module is imported,
+# so that `console_script()` reports an invalid value as a message.
+
+
+def retry_num() -> int:
+    """Return the number of attempts to submit a job with sbatch."""
+    return read_env_var("STEPUP_QUEUE_RETRY_NUM", "5")
+
+
+def retry_delay_range() -> tuple[int, int]:
+    """Return the range of the delay in seconds before a new attempt to submit a job.
+
+    The maximum is raised to the minimum when it would otherwise be lower.
+    """
+    delay_min = read_env_var("STEPUP_QUEUE_RETRY_DELAY_MIN", "60")
+    delay_max = read_env_var("STEPUP_QUEUE_RETRY_DELAY_MAX", "120")
+    return delay_min, max(delay_max, delay_min)
+
+
+def polling_range() -> tuple[int, int]:
+    """Return the range of the delay in seconds between two polls of the scheduler.
+
+    The maximum is raised to the minimum when it would otherwise be lower.
+    """
+    polling_min = read_env_var("STEPUP_QUEUE_POLLING_MIN", "10")
+    polling_max = read_env_var("STEPUP_QUEUE_POLLING_MAX", "20")
+    return polling_min, max(polling_max, polling_min)
+
+
+def cache_timeout() -> int:
+    """Return the time in seconds during which the output of sacct is reused."""
+    return read_env_var("STEPUP_QUEUE_CACHE_TIMEOUT", "30")
+
+
+def sacct_start() -> str:
+    """Return the start time of the jobs that sacct reports."""
+    return read_env_var("STEPUP_QUEUE_SACCT_START_TIME", "now-7days")
+
+
+def unlisted_timeout() -> int:
+    """Return the time in seconds after which a job that sacct does not list has failed."""
+    return read_env_var("STEPUP_QUEUE_UNLISTED_TIMEOUT", "600")
+
+
+def cancel_timeout() -> int:
+    """Return the time in seconds to wait for a cancelled job to leave the queue."""
+    return read_env_var("STEPUP_QUEUE_CANCEL_TIMEOUT", "600")
+
+
+#
+# Submitting and waiting
+#
 
 
 def get_inp_digest() -> str:
     """Return the input digest of the step, which StepUp passes through the environment."""
     inp_digest = os.getenv("STEPUP_STEP_INP_DIGEST")
     if inp_digest is None:
-        raise ValueError("The environment variable STEPUP_STEP_INP_DIGEST is not set.")
+        raise ReportedError(
+            "The environment variable STEPUP_STEP_INP_DIGEST is not set. "
+            "Run this script in a step of a StepUp workflow."
+        )
     return inp_digest
 
 
@@ -166,7 +222,7 @@ def submit_once_and_wait(
     else:
         words = status.split()
         if len(words) != 2 or words[0] != "Submitted":
-            raise ValueError(f"Expected 'Submitted' in log, found '{status}'")
+            raise LogError(f"Expected 'Submitted' in log, found '{status}'")
         sbatch_stdout = words[1]
     jobid, cluster = parse_sbatch(sbatch_stdout)
 
@@ -199,13 +255,13 @@ def submit_once_and_wait(
         try:
             returncode = int(returncode)
         except ValueError as exc:
-            raise ValueError(
+            raise JobError(
                 f"Could not parse return code from slurmjob.ret. Got '{returncode}'"
             ) from exc
         if returncode != 0:
-            raise RuntimeError(f"Job ended with return code {returncode}.")
+            raise JobError(f"Job ended with return code {returncode}.")
     else:
-        raise RuntimeError(f"Job ended with status '{status}'.")
+        raise JobError(f"Job ended with status '{status}'.")
 
 
 def _read_or_poll_status(
@@ -263,7 +319,7 @@ def _read_or_poll_status(
 
     # Determine if the job is done
     done = status in DONE_STATES
-    if status == "unlisted" and time.time() > wait_since + UNLISTED_TIMEOUT:
+    if status == "unlisted" and time.time() > wait_since + unlisted_timeout():
         # If the job remains unlisted for too long, we declare it failed.
         # This prevents an infinite loop if the job ID was wrong or purged.
         done = True
@@ -273,7 +329,7 @@ def _read_or_poll_status(
 
 def rndsleep():
     """Randomized sleep to distribute I/O load evenly."""
-    sleep_seconds = random.randint(POLLING_MIN, POLLING_MAX)
+    sleep_seconds = random.randint(*polling_range())
     time.sleep(sleep_seconds)
 
 
@@ -303,31 +359,41 @@ UNSUPPORTED_DIRECTIVES = [
 
 
 def submit_job(job_ext: str, sbatch_rc: str | None = None) -> str:
-    """Submit a job with sbatch."""
+    """Submit a job with sbatch.
+
+    Raises
+    ------
+    JobScriptError
+        When the job script cannot be submitted by StepUp Queue.
+    JobError
+        When every attempt to submit the job failed.
+    """
     # Verify that the job script is executable.
     path_job = f"slurmjob{job_ext}"
     if not os.access(path_job, os.X_OK):
-        raise ValueError("The job script must be executable.")
+        raise JobScriptError("The job script must be executable.")
 
     # Copy the #SBATCH lines from the job script and perform some checks.
     with open(path_job, encoding="utf-8") as f:
         sbatch_header = []
         first_line = next(f, "")
         if not first_line.startswith("#!"):
-            raise ValueError("The job script must start with a shebang line.")
+            raise JobScriptError("The job script must start with a shebang line.")
         for line in f:
             if RE_SBATCH_STDOUT.match(line):
-                raise ValueError("The job script must not contain a #SBATCH --output/-o line.")
+                raise JobScriptError("The job script must not contain a #SBATCH --output/-o line.")
             if RE_SBATCH_STDERR.match(line):
-                raise ValueError("The job script must not contain a #SBATCH --error/-e line.")
+                raise JobScriptError("The job script must not contain a #SBATCH --error/-e line.")
             if RE_SBATCH_ARRAY.match(line):
-                raise ValueError("StepUp Queue does not support array jobs. (Found -a or --array)")
+                raise JobScriptError(
+                    "StepUp Queue does not support array jobs. (Found -a or --array)"
+                )
             if RE_SBATCH.match(line):
                 sbatch_header.append(line.strip())
             else:
                 for pattern in UNSUPPORTED_DIRECTIVES:
                     if pattern.match(line):
-                        raise ValueError(
+                        raise JobScriptError(
                             f"Detected unsupported scheduler directive: {line.strip()}."
                         )
         sbatch_header = "\n".join(sbatch_header)
@@ -339,10 +405,11 @@ def submit_job(job_ext: str, sbatch_rc: str | None = None) -> str:
         shell = True
     stdin = JOB_SCRIPT_WRAPPER.format(sbatch_header=sbatch_header, job_script=path_job)
     returncode = None
-    for attempt in range(SBATCH_RETRY_NUM):
+    num_attempts = retry_num()
+    for attempt in range(num_attempts):
         if attempt > 0:
             # The delay precedes the retry, so that the last failure is reported without waiting.
-            delay = random.randint(SBATCH_RETRY_DELAY_MIN, SBATCH_RETRY_DELAY_MAX)
+            delay = random.randint(*retry_delay_range())
             print(
                 f"sbatch failed with return code {returncode}. Retrying in {delay} seconds.",
                 file=sys.stderr,
@@ -354,7 +421,7 @@ def submit_job(job_ext: str, sbatch_rc: str | None = None) -> str:
         if not (cp.stderr is None or cp.stderr == ""):
             sys.stderr.write(cp.stderr)
         returncode = cp.returncode
-    raise RuntimeError(f"sbatch failed {SBATCH_RETRY_NUM} times. Giving up.")
+    raise JobError(f"sbatch failed {num_attempts} times. Giving up.")
 
 
 def get_status(jobid: int, cluster: str | None, first: bool) -> tuple[float, str, bool]:
@@ -381,14 +448,16 @@ def get_status(jobid: int, cluster: str | None, first: bool) -> tuple[float, str
         `True` if sacct was called, `False` if the status was obtained from the cache.
     """
     # Load cached output or run again
-    command = f"sacct -o 'jobid,state' -PXn -S {SACCT_START}"
+    command = f"sacct -o 'jobid,state' -PXn -S {sacct_start()}"
     path_out = get_root() / ".stepup/queue"
     if cluster is None:
         path_out /= "sbatch_wait_sacct.out"
     else:
         command += f" --cluster={cluster}"
         path_out /= f"sbatch_wait_sacct.{cluster}.out"
-    status_time, sacct_out, returncode, called = cached_run(command, path_out, CACHE_TIMEOUT, first)
+    status_time, sacct_out, returncode, called = cached_run(
+        command, path_out, cache_timeout(), first
+    )
     if returncode != 0:
         return status_time, "invalid", called
     return status_time, parse_sacct_out(sacct_out, jobid), called
@@ -560,8 +629,8 @@ def cancel_and_wait(job_id: int, cluster: str | None):
 
     Raises
     ------
-    RuntimeError
-        When the job is still active `CANCEL_TIMEOUT` seconds after the cancellation.
+    JobError
+        When the job is still active `STEPUP_QUEUE_CANCEL_TIMEOUT` seconds after the cancellation.
 
     Notes
     -----
@@ -574,20 +643,22 @@ def cancel_and_wait(job_id: int, cluster: str | None):
     # A job that the scheduler no longer knows makes scancel fail,
     # which is not a problem here: the polling loop below decides whether the job is gone.
     run_subprocess(f"{command} {job_id}", check=False)
-    deadline = time.time() + CANCEL_TIMEOUT
+    timeout = cancel_timeout()
+    deadline = time.time() + timeout
     while True:
         _, status, _ = get_status(job_id, cluster, False)
         if status in DONE_STATES:
             return
         if time.time() > deadline:
-            raise RuntimeError(
+            raise JobError(
                 f"Job {job_id} is still reported as '{status}' "
-                f"{CANCEL_TIMEOUT} seconds after scancel. "
+                f"{timeout} seconds after scancel. "
                 "Wait for it to stop or remove slurmjob.log to take over manually."
             )
         rndsleep()
 
 
+@console_script("sq-sbatch-and-wait")
 def main(argv: Sequence[str] | None = None) -> None:
     """Run the `sq-sbatch-and-wait` console script."""
     args = parse_args(argv)

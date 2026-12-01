@@ -11,7 +11,7 @@ from typing import Any
 
 from stepup.core.converters import positive_int
 from stepup.core.env_vars import EnvVarInfo, EnvVarRegistry
-from stepup.core.exceptions import StepUpError
+from stepup.core.exceptions import ConfigError, StepUpError
 
 __all__ = ("ONCHANGE_POLICIES", "env_vars", "onchange_policy", "read_env_var")
 
@@ -108,8 +108,8 @@ def read_env_var(name: str, default: str) -> Any:
 
     Raises
     ------
-    StepUpError
-        If the validator rejects the value.
+    ConfigError
+        When the validator rejects the value.
     """
     value = os.getenv(name, default)
     validator = _ENV_VARS[name].validator
@@ -118,4 +118,4 @@ def read_env_var(name: str, default: str) -> Any:
     try:
         return validator(value)
     except ValueError as exc:
-        raise StepUpError(f"Invalid value of {name}: {exc}") from exc
+        raise ConfigError(f"Invalid value of {name}: {exc}") from exc

@@ -61,7 +61,7 @@ you can control how this situation is handled using
 the `STEPUP_QUEUE_ONCHANGE` environment variable or the `onchange` argument of `sbatch()`:
 
 1. `onchange="raise"` (default):
-    Raises an exception and aborts the workflow.
+    Fails the step with an error message and aborts the workflow.
     This is the safest option, ensuring the workflow does not continue with inconsistent data.
 2. `onchange="resubmit"`:
     Cancels any running job and removes it from the queue,

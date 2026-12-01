@@ -9,6 +9,7 @@ from collections.abc import Sequence
 
 from rich.console import Console
 
+from stepup.core.extapi import console_script
 from stepup.core.path import Path
 
 from .log import read_jobid_cluster_status
@@ -17,6 +18,7 @@ from .utils import DONE_STATES, search_jobs
 __all__ = ("main",)
 
 
+@console_script("sq-cancel-jobs")
 def main(argv: Sequence[str] | None = None) -> None:
     """Run the `sq-cancel-jobs` console script."""
     args = parse_args(argv)

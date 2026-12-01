@@ -41,6 +41,8 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
     - `STEPUP_SBATCH_RETRY_NUM` → `STEPUP_QUEUE_RETRY_NUM`
     - `STEPUP_SBATCH_UNLISTED_TIMEOUT` → `STEPUP_QUEUE_UNLISTED_TIMEOUT`
     - `STEPUP_SACCT_START_TIME` → `STEPUP_QUEUE_SACCT_START_TIME`
+- An invalid value of a `STEPUP_QUEUE_*` variable raises a `ConfigError` of StepUp Core,
+  which is a subclass of `ValueError`.
 - `sbatch()` raises a `StepUpError` for an invalid `ext`, `onchange` or `complete`,
   instead of a `ValueError`.
   `StepUpError` is a subclass of `ValueError`.
@@ -63,6 +65,25 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   The functions `sbatch()` in `stepup.queue.sbatch`, `cancel_jobs()` in `stepup.queue.cancel_jobs`
   and `remove_jobs()` in `stepup.queue.remove_jobs` are renamed to `main()`,
   so that `sbatch()` only refers to the function of `stepup.queue.api` that defines a step.
+- All console scripts report a failure that the user can fix without changing the script
+  as `<prog>: error: <message>` on standard error, with exit status 1 and without a traceback,
+  both in a step and when they are run by hand.
+  Examples are an invalid environment variable, a job script that StepUp Queue cannot submit,
+  a log file that cannot be used, changed inputs with `onchange="raise"`,
+  an `sbatch` command that keeps failing, a job that does not complete successfully,
+  and `sq-sbatch-and-wait` run outside a step.
+  Before, `sq-sbatch-and-wait` ended with a traceback in these cases.
+  With `STEPUP_DEBUG=1`, the traceback is shown instead.
+  The scripts use `console_script()` of StepUp Core, as described in
+  [Errors](https://reproducible-reporting.github.io/stepup-core/extending/console_scripts/#errors).
+- `sq-sbatch-and-wait` reads each `STEPUP_QUEUE_*` variable when it needs the value,
+  instead of when it starts.
+  An invalid value of a variable that a run does not use, e.g. `STEPUP_QUEUE_CANCEL_TIMEOUT`
+  without a resubmission, no longer stops the script.
+- `LogError` in `stepup.queue.log` is the base class of `InpDigestError`, `NoSubmissionError`
+  and `InterruptedSubmissionError`, and a subclass of `ValueError` and of `ReportedError`.
+  The functions of `stepup.queue.log` raise it for every log file they cannot use,
+  also for an invalid timestamp or job ID, which raised a plain `ValueError` before.
 
 ### Fixed
 

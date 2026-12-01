@@ -6,7 +6,7 @@ import re
 
 import pytest
 
-from stepup.core.exceptions import StepUpError
+from stepup.core.exceptions import ConfigError, StepUpError
 from stepup.core.path import Path
 from stepup.core.pytest import EnvVarTests, run_stepup_config
 from stepup.queue.env_vars import non_negative_int, onchange_policy, read_env_var
@@ -60,7 +60,7 @@ def test_read_env_var_without_validator(monkeypatch):
 def test_read_env_var_invalid(monkeypatch):
     monkeypatch.setenv("STEPUP_QUEUE_POLLING_MIN", "-3")
     with pytest.raises(
-        StepUpError, match="Invalid value of STEPUP_QUEUE_POLLING_MIN: must not be negative"
+        ConfigError, match="Invalid value of STEPUP_QUEUE_POLLING_MIN: must not be negative"
     ):
         read_env_var("STEPUP_QUEUE_POLLING_MIN", "10")
 
