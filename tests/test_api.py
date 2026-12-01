@@ -6,28 +6,22 @@ import shlex
 
 import pytest
 
+from stepup.core.pytest import RunCall, record_run
 from stepup.queue import api as api_mod
 
 
 @pytest.fixture
-def fake_run(monkeypatch) -> list[tuple[str, dict]]:
-    """Replace `run()` of StepUp Core by a stub that records its arguments."""
-    calls = []
-
-    def run(cmd, **kwargs):
-        calls.append((cmd, kwargs))
-
-    monkeypatch.setattr(api_mod, "run", run)
-    return calls
+def run_calls(monkeypatch) -> list[RunCall]:
+    return record_run(monkeypatch, api_mod)
 
 
-def test_sbatch_defaults(fake_run: list[tuple[str, dict]]):
+def test_sbatch_defaults(run_calls: list[RunCall]):
     api_mod.sbatch("job")
-    assert fake_run[0][0] == "sq-sbatch-and-wait"
-    assert fake_run[0][1]["workdir"] == "job"
+    assert run_calls[0].command == "sq-sbatch-and-wait"
+    assert run_calls[0].kwargs["workdir"] == "job"
 
 
-def test_sbatch_options(fake_run: list[tuple[str, dict]]):
+def test_sbatch_options(run_calls: list[RunCall]):
     api_mod.sbatch(
         "job",
         ext=".py",
@@ -35,7 +29,7 @@ def test_sbatch_options(fake_run: list[tuple[str, dict]]):
         onchange="resubmit",
         complete="test -f out.txt && test -f done.txt",
     )
-    assert shlex.split(fake_run[0][0]) == [
+    assert shlex.split(run_calls[0].command) == [
         "sq-sbatch-and-wait",
         ".py",
         "--rc=module swap cluster/joltik",
@@ -44,12 +38,12 @@ def test_sbatch_options(fake_run: list[tuple[str, dict]]):
     ]
 
 
-def test_sbatch_invalid_onchange(fake_run: list[tuple[str, dict]]):
+def test_sbatch_invalid_onchange(run_calls: list[RunCall]):
     with pytest.raises(ValueError, match="Invalid onchange policy"):
         api_mod.sbatch("job", onchange="whatever")
 
 
 @pytest.mark.parametrize("complete", ["", "  "])
-def test_sbatch_empty_complete(fake_run: list[tuple[str, dict]], complete: str):
+def test_sbatch_empty_complete(run_calls: list[RunCall], complete: str):
     with pytest.raises(ValueError, match="must not be empty"):
         api_mod.sbatch("job", complete=complete)
