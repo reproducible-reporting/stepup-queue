@@ -10,3 +10,5 @@ from stepup.core.pytest import ConventionTests
 
 class TestConventions(ConventionTests):
     package = "stepup.queue"
+    # The job directory is the subject of the step, not an option, so it is positional.
+    api_exceptions = ("sbatch.workdir",)
