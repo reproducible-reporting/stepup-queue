@@ -40,7 +40,7 @@ except ImportError as exc:
         "Workflows that submit SLURM jobs run on Linux, on macOS or in WSL."
     ) from exc
 
-__all__ = ("sbatch",)
+__all__ = ("main",)
 
 
 SBATCH_RETRY_NUM = read_env_var("STEPUP_QUEUE_RETRY_NUM", "5")
@@ -588,7 +588,7 @@ def cancel_and_wait(job_id: int, cluster: str | None):
         rndsleep()
 
 
-def sbatch(argv: Sequence[str] | None = None):
+def main(argv: Sequence[str] | None = None):
     """Submit a job and wait for it to complete. When called a second time, just wait."""
     args = parse_args(argv)
     if args.onchange is None:
@@ -661,4 +661,4 @@ def parse_ext_option(value: str) -> str:
 
 
 if __name__ == "__main__":
-    sys.exit(sbatch())
+    sys.exit(main())

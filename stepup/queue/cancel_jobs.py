@@ -14,10 +14,10 @@ from stepup.core.path import Path
 from .log import read_jobid_cluster_status
 from .utils import DONE_STATES, search_jobs
 
-__all__ = ("cancel_jobs",)
+__all__ = ("main",)
 
 
-def cancel_jobs(argv: Sequence[str] | None = None):
+def main(argv: Sequence[str] | None = None):
     """Iterate over all slurmjob.log files, read the SLURM job IDs, and cancel them."""
     args = parse_args(argv)
     console = Console(highlight=False)
@@ -106,4 +106,4 @@ def print_cancel_command(
 
 
 if __name__ == "__main__":
-    sys.exit(cancel_jobs())
+    sys.exit(main())

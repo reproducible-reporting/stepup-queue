@@ -7,7 +7,7 @@ import subprocess
 import pytest
 
 from stepup.core.path import Path
-from stepup.queue.cancel_jobs import cancel_jobs
+from stepup.queue.cancel_jobs import main
 from stepup.queue.log import FIRST_LINE
 
 INP_DIGEST = "2f49f43af482a27116cfeb3a87441a426fb41369cd04d0ca183c765ed0f1f68f"
@@ -63,7 +63,7 @@ def scancel_calls(monkeypatch) -> list[list[str]]:
 def test_dry_run(path_tmp: Path, monkeypatch, capsys, scancel_calls: list[list[str]]):
     setup_job(path_tmp / "job1", 40754228)
     monkeypatch.chdir(path_tmp)
-    cancel_jobs(["job1"])
+    main(["job1"])
     assert scancel_calls == []
     assert capsys.readouterr().out == (
         "# Note: No jobs are actually cancelled.\n"
@@ -75,7 +75,7 @@ def test_dry_run(path_tmp: Path, monkeypatch, capsys, scancel_calls: list[list[s
 def test_dry_run_cluster(path_tmp: Path, monkeypatch, capsys, scancel_calls: list[list[str]]):
     setup_job(path_tmp / "job1", 40754228, "joltik", "PENDING")
     monkeypatch.chdir(path_tmp)
-    cancel_jobs(["job1"])
+    main(["job1"])
     assert scancel_calls == []
     lines = capsys.readouterr().out.splitlines()
     assert lines[-1] == "scancel -M joltik 40754228  # job1/slurmjob.log PENDING"
@@ -84,7 +84,7 @@ def test_dry_run_cluster(path_tmp: Path, monkeypatch, capsys, scancel_calls: lis
 def test_commit(path_tmp: Path, monkeypatch, capsys, scancel_calls: list[list[str]]):
     setup_job(path_tmp / "job1", 40754228)
     monkeypatch.chdir(path_tmp)
-    cancel_jobs(["--commit", "job1"])
+    main(["--commit", "job1"])
     assert scancel_calls == [["scancel", "40754228"]]
     assert capsys.readouterr().out == "scancel 40754228\n"
 
@@ -92,7 +92,7 @@ def test_commit(path_tmp: Path, monkeypatch, capsys, scancel_calls: list[list[st
 def test_commit_cluster(path_tmp: Path, monkeypatch, capsys, scancel_calls: list[list[str]]):
     setup_job(path_tmp / "job1", 40754228, "joltik")
     monkeypatch.chdir(path_tmp)
-    cancel_jobs(["-c", "job1"])
+    main(["-c", "job1"])
     assert scancel_calls == [["scancel", "-M", "joltik", "40754228"]]
     assert capsys.readouterr().out == "scancel -M joltik 40754228\n"
 
@@ -104,7 +104,7 @@ def test_commit_one_call_per_cluster(
     setup_job(path_tmp / "job2", 2, "joltik")
     setup_job(path_tmp / "job3", 3, "wobbuffet")
     monkeypatch.chdir(path_tmp)
-    cancel_jobs(["--commit", "job1", "job2", "job3"])
+    main(["--commit", "job1", "job2", "job3"])
     assert scancel_calls == [
         ["scancel", "-M", "joltik", "1", "2"],
         ["scancel", "-M", "wobbuffet", "3"],
@@ -117,7 +117,7 @@ def test_commit_batches_of_hundred(
     for job_id in range(101):
         setup_job(path_tmp / f"job{job_id:03d}", job_id)
     monkeypatch.chdir(path_tmp)
-    cancel_jobs(["--commit"])
+    main(["--commit"])
     assert len(scancel_calls) == 2
     assert scancel_calls[0] == ["scancel", *(str(job_id) for job_id in range(100))]
     assert scancel_calls[1] == ["scancel", "100"]
@@ -128,7 +128,7 @@ def test_skip_done(path_tmp: Path, monkeypatch, capsys, scancel_calls: list[list
     setup_job(path_tmp / "job2", 2, status="FAILED")
     setup_job(path_tmp / "job3", 3, status="RUNNING")
     monkeypatch.chdir(path_tmp)
-    cancel_jobs(["--commit"])
+    main(["--commit"])
     assert scancel_calls == [["scancel", "3"]]
     assert capsys.readouterr().out == "scancel 3\n"
 
@@ -137,7 +137,7 @@ def test_all(path_tmp: Path, monkeypatch, capsys, scancel_calls: list[list[str]]
     setup_job(path_tmp / "job1", 1, status="COMPLETED")
     setup_job(path_tmp / "job2", 2, status="RUNNING")
     monkeypatch.chdir(path_tmp)
-    cancel_jobs(["--all"])
+    main(["--all"])
     assert scancel_calls == []
     lines = capsys.readouterr().out.splitlines()
     assert lines[-2:] == [
@@ -150,7 +150,7 @@ def test_all_commit(path_tmp: Path, monkeypatch, capsys, scancel_calls: list[lis
     setup_job(path_tmp / "job1", 1, status="COMPLETED")
     setup_job(path_tmp / "job2", 2, status="RUNNING")
     monkeypatch.chdir(path_tmp)
-    cancel_jobs(["-a", "-c"])
+    main(["-a", "-c"])
     assert scancel_calls == [["scancel", "1", "2"]]
 
 
@@ -160,7 +160,7 @@ def test_paths_default_is_current_directory(
     setup_job(path_tmp / "job1", 1)
     setup_job(path_tmp / "sub" / "job2", 2)
     monkeypatch.chdir(path_tmp)
-    cancel_jobs([])
+    main([])
     assert scancel_calls == []
     lines = capsys.readouterr().out.splitlines()
     assert lines[-2:] == [
@@ -174,7 +174,7 @@ def test_paths_select_subset(path_tmp: Path, monkeypatch, capsys, scancel_calls:
     setup_job(path_tmp / "job2", 2)
     setup_job(path_tmp / "job3", 3)
     monkeypatch.chdir(path_tmp)
-    cancel_jobs(["--commit", "job1", "job3"])
+    main(["--commit", "job1", "job3"])
     assert scancel_calls == [["scancel", "1", "3"]]
 
 
@@ -185,7 +185,7 @@ def test_paths_search_recursively(
     setup_job(path_tmp / "sub" / "job2", 2)
     setup_job(path_tmp / "other" / "job3", 3)
     monkeypatch.chdir(path_tmp)
-    cancel_jobs(["--commit", "sub"])
+    main(["--commit", "sub"])
     assert scancel_calls == [["scancel", "1", "2"]]
 
 
@@ -194,7 +194,7 @@ def test_paths_job_directory_itself(
 ):
     setup_job(path_tmp / "job1", 1)
     monkeypatch.chdir(path_tmp)
-    cancel_jobs(["--commit", "job1/"])
+    main(["--commit", "job1/"])
     assert scancel_calls == [["scancel", "1"]]
 
 
@@ -204,7 +204,7 @@ def test_paths_missing_and_not_a_directory(
     setup_job(path_tmp / "job1", 1)
     (path_tmp / "notadir.txt").write_text("")
     monkeypatch.chdir(path_tmp)
-    cancel_jobs(["--commit", "job1", "nowhere", "notadir.txt"])
+    main(["--commit", "job1", "nowhere", "notadir.txt"])
     out = capsys.readouterr().out
     assert "# WARNING: Path nowhere does not exist." in out
     assert "# WARNING: Path notadir.txt is not a directory." in out
@@ -219,7 +219,7 @@ def test_unreadable_log(path_tmp: Path, monkeypatch, capsys, scancel_calls: list
         print(INP_DIGEST, file=fh)
         print("2026-01-01T00:15:08.451402 PENDING", file=fh)
     monkeypatch.chdir(path_tmp)
-    cancel_jobs(["--commit"])
+    main(["--commit"])
     out = capsys.readouterr().out
     assert "# WARNING: Could not read job ID from job2/slurmjob.log:" in out
     assert scancel_calls == [["scancel", "1"]]
@@ -236,7 +236,7 @@ def test_interrupted_submission(
         print(INP_DIGEST, file=fh)
         print("2026-01-01T00:15:07.451402 Submitting", file=fh)
     monkeypatch.chdir(path_tmp)
-    cancel_jobs(["--commit"])
+    main(["--commit"])
     assert "# WARNING: Could not read job ID from job2/slurmjob.log:" in capsys.readouterr().out
     assert scancel_calls == [["scancel", "1"]]
 
@@ -249,6 +249,6 @@ def test_scancel_failure(path_tmp: Path, monkeypatch, capsys):
     setup_job(path_tmp / "job1", 1)
     monkeypatch.chdir(path_tmp)
     with pytest.raises(SystemExit) as exc_info:
-        cancel_jobs(["--commit"])
+        main(["--commit"])
     assert exc_info.value.code == 1
     assert "Some jobs could not be cancelled." in capsys.readouterr().out

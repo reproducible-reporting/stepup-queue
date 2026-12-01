@@ -61,8 +61,9 @@ def test_check_log_inp_digest():
 
 @pytest.mark.parametrize("error", [InpDigestError, InterruptedSubmissionError, NoSubmissionError])
 def test_log_errors_are_value_errors(error):
-    # `sbatch` catches these errors specifically, while `cancel_jobs` and `remove_jobs`
-    # catch `ValueError` to skip unreadable logs. Both rely on this relation.
+    # `sbatch.py` catches these errors specifically,
+    # while `cancel_jobs.py` and `remove_jobs.py` catch `ValueError` to skip unreadable logs.
+    # Both rely on this relation.
     assert issubclass(error, ValueError)
 
 

@@ -14,7 +14,7 @@ from stepup.core.path import Path
 from .log import read_log, read_status
 from .utils import search_jobs
 
-__all__ = ("remove_jobs",)
+__all__ = ("main",)
 
 
 FAILED_STATES = {
@@ -33,7 +33,7 @@ FAILED_STATES = {
 }
 
 
-def remove_jobs(argv: Sequence[str] | None = None):
+def main(argv: Sequence[str] | None = None):
     """Iterate over all slurmjob.log files and remove their parent job directories."""
     args = parse_args(argv)
     console = Console(highlight=False)
@@ -111,4 +111,4 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
 
 
 if __name__ == "__main__":
-    sys.exit(remove_jobs())
+    sys.exit(main())

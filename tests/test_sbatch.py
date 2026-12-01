@@ -943,64 +943,64 @@ def fake_submit(monkeypatch) -> list[tuple]:
     return calls
 
 
-def test_sbatch_defaults(fake_submit: list[tuple], monkeypatch):
+def test_main_defaults(fake_submit: list[tuple], monkeypatch):
     monkeypatch.delenv("STEPUP_QUEUE_ONCHANGE", raising=False)
-    sbatch_mod.sbatch([])
+    sbatch_mod.main([])
     assert fake_submit == [(".sh", None, True)]
 
 
-def test_sbatch_arguments(fake_submit: list[tuple], monkeypatch):
+def test_main_arguments(fake_submit: list[tuple], monkeypatch):
     monkeypatch.delenv("STEPUP_QUEUE_ONCHANGE", raising=False)
-    sbatch_mod.sbatch(["--ext=.py", "--rc=module swap cluster/joltik"])
+    sbatch_mod.main(["--ext=.py", "--rc=module swap cluster/joltik"])
     assert fake_submit == [(".py", "module swap cluster/joltik", True)]
 
 
-def test_sbatch_ext_without_dot(fake_submit: list[tuple], monkeypatch):
+def test_main_ext_without_dot(fake_submit: list[tuple], monkeypatch):
     monkeypatch.delenv("STEPUP_QUEUE_ONCHANGE", raising=False)
-    sbatch_mod.sbatch(["--ext=py"])
+    sbatch_mod.main(["--ext=py"])
     assert fake_submit == [(".py", None, True)]
 
 
 @pytest.mark.parametrize("ext", [".log", "out", ".err", ".ret"])
-def test_sbatch_invalid_ext(fake_submit: list[tuple], capsys, ext: str):
+def test_main_invalid_ext(fake_submit: list[tuple], capsys, ext: str):
     with pytest.raises(SystemExit):
-        sbatch_mod.sbatch([f"--ext={ext}"])
+        sbatch_mod.main([f"--ext={ext}"])
     assert "argument --ext: Invalid extension" in capsys.readouterr().err
     assert fake_submit == []
 
 
-def test_sbatch_onchange_ignore(fake_submit: list[tuple]):
-    sbatch_mod.sbatch(["--onchange=ignore"])
+def test_main_onchange_ignore(fake_submit: list[tuple]):
+    sbatch_mod.main(["--onchange=ignore"])
     assert fake_submit == [(".sh", None, False)]
 
 
-def test_sbatch_onchange_from_env(fake_submit: list[tuple], monkeypatch):
+def test_main_onchange_from_env(fake_submit: list[tuple], monkeypatch):
     monkeypatch.setenv("STEPUP_QUEUE_ONCHANGE", "ignore")
-    sbatch_mod.sbatch([])
+    sbatch_mod.main([])
     assert fake_submit == [(".sh", None, False)]
 
 
-def test_sbatch_onchange_invalid(monkeypatch):
+def test_main_onchange_invalid(monkeypatch):
     monkeypatch.delenv("STEPUP_QUEUE_ONCHANGE", raising=False)
     with pytest.raises(SystemExit):
-        sbatch_mod.sbatch(["--onchange=whatever"])
+        sbatch_mod.main(["--onchange=whatever"])
 
 
-def test_sbatch_onchange_invalid_env(fake_submit: list[tuple], monkeypatch):
+def test_main_onchange_invalid_env(fake_submit: list[tuple], monkeypatch):
     monkeypatch.setenv("STEPUP_QUEUE_ONCHANGE", "whatever")
     with pytest.raises(StepUpError, match="Invalid value of STEPUP_QUEUE_ONCHANGE"):
-        sbatch_mod.sbatch([])
+        sbatch_mod.main([])
     assert fake_submit == []
 
 
-def test_sbatch_onchange_argument_overrides_env(fake_submit: list[tuple], monkeypatch):
+def test_main_onchange_argument_overrides_env(fake_submit: list[tuple], monkeypatch):
     monkeypatch.setenv("STEPUP_QUEUE_ONCHANGE", "whatever")
-    sbatch_mod.sbatch(["--onchange=ignore"])
+    sbatch_mod.main(["--onchange=ignore"])
     assert fake_submit == [(".sh", None, False)]
 
 
-def test_sbatch_resubmit_without_change(fake_submit: list[tuple]):
-    sbatch_mod.sbatch(["--onchange=resubmit"])
+def test_main_resubmit_without_change(fake_submit: list[tuple]):
+    sbatch_mod.main(["--onchange=resubmit"])
     assert fake_submit == [(".sh", None)]
 
 
@@ -1035,7 +1035,7 @@ def fake_resubmit(monkeypatch) -> list[tuple]:
     ("cluster", "command"),
     [(None, "scancel 40754228"), ("joltik", "scancel -M joltik 40754228")],
 )
-def test_sbatch_resubmit(
+def test_main_resubmit(
     path_tmp: Path,
     monkeypatch,
     fake_scancel: list[str],
@@ -1052,25 +1052,25 @@ def test_sbatch_resubmit(
     log_status(path_log, f"Submitted {job_id_cluster}")
     log_status(path_log, "RUNNING")
     monkeypatch.setattr(sbatch_mod, "get_status", fake_poller(["RUNNING", "CANCELLED"]))
-    sbatch_mod.sbatch(["--onchange=resubmit"])
+    sbatch_mod.main(["--onchange=resubmit"])
     assert fake_scancel == [command]
     assert not path_log.exists()
     assert fake_resubmit == [(".sh", None), (".sh", None, True)]
 
 
-def test_sbatch_resubmit_finished_job(
+def test_main_resubmit_finished_job(
     path_tmp: Path, monkeypatch, fake_scancel: list[str], fake_resubmit: list[tuple]
 ):
     # There is nothing to cancel when the log says the job has ended.
     monkeypatch.chdir(path_tmp)
     path_log = setup_log(path_tmp, "COMPLETED", digest=OTHER_DIGEST)
-    sbatch_mod.sbatch(["--onchange=resubmit"])
+    sbatch_mod.main(["--onchange=resubmit"])
     assert fake_scancel == []
     assert not path_log.exists()
     assert len(fake_resubmit) == 2
 
 
-def test_sbatch_resubmit_interrupted_submission(
+def test_main_resubmit_interrupted_submission(
     path_tmp: Path, monkeypatch, fake_scancel: list[str], fake_resubmit: list[tuple]
 ):
     # The job ID of an interrupted submission is unknown,
@@ -1080,18 +1080,18 @@ def test_sbatch_resubmit_interrupted_submission(
     init_log(path_log, OTHER_DIGEST)
     log_status(path_log, "Submitting")
     with pytest.raises(InterruptedSubmissionError):
-        sbatch_mod.sbatch(["--onchange=resubmit"])
+        sbatch_mod.main(["--onchange=resubmit"])
     assert fake_scancel == []
     assert path_log.is_file()
 
 
-def test_sbatch_resubmit_log_without_submission(
+def test_main_resubmit_log_without_submission(
     path_tmp: Path, monkeypatch, fake_scancel: list[str], fake_resubmit: list[tuple]
 ):
     monkeypatch.chdir(path_tmp)
     path_log = path_tmp / "slurmjob.log"
     path_log.write_text(f"{FIRST_LINE}\n{OTHER_DIGEST}\n")
-    sbatch_mod.sbatch(["--onchange=resubmit"])
+    sbatch_mod.main(["--onchange=resubmit"])
     assert fake_scancel == []
     assert not path_log.exists()
     assert len(fake_resubmit) == 2
@@ -1221,19 +1221,19 @@ def test_keep_complete_job_runs_in_shell(
 #
 
 
-def test_sbatch_complete_resubmit_keeps_complete_job(
+def test_main_complete_resubmit_keeps_complete_job(
     path_tmp: Path, monkeypatch, inp_digest, fake_commands: list[str]
 ):
     write_job_script(path_tmp)
     monkeypatch.chdir(path_tmp)
     path_log = setup_log(path_tmp, "COMPLETED", digest=OTHER_DIGEST)
     (path_tmp / "slurmjob.ret").write_text("0\n")
-    sbatch_mod.sbatch(["--onchange=resubmit", "--complete=true"])
+    sbatch_mod.main(["--onchange=resubmit", "--complete=true"])
     assert fake_commands == ["true"]
     assert read_digest(path_log) == INP_DIGEST
 
 
-def test_sbatch_complete_resubmit_replaces_incomplete_job(
+def test_main_complete_resubmit_replaces_incomplete_job(
     path_tmp: Path, monkeypatch, inp_digest, no_polling_delay, fake_commands: list[str]
 ):
     write_job_script(path_tmp)
@@ -1243,7 +1243,7 @@ def test_sbatch_complete_resubmit_replaces_incomplete_job(
         sbatch_mod, "get_status", fake_poller(["RUNNING", "CANCELLED", "RUNNING", "COMPLETED"])
     )
     (path_tmp / "slurmjob.ret").write_text("0\n")
-    sbatch_mod.sbatch(["--onchange=resubmit", "--complete=false"])
+    sbatch_mod.main(["--onchange=resubmit", "--complete=false"])
     assert fake_commands[0] == "false"
     assert fake_commands[1] == "scancel -M joltik 40754228"
     assert "sbatch --parsable" in fake_commands[2]
@@ -1252,7 +1252,7 @@ def test_sbatch_complete_resubmit_replaces_incomplete_job(
     assert "Submitted 40754229;joltik" in path_log.read_text()
 
 
-def test_sbatch_complete_waits_for_kept_job(
+def test_main_complete_waits_for_kept_job(
     path_tmp: Path, monkeypatch, inp_digest, no_polling_delay, fake_commands: list[str]
 ):
     # A job that is still running is kept when its outputs are complete,
@@ -1262,45 +1262,45 @@ def test_sbatch_complete_waits_for_kept_job(
     path_log = setup_log(path_tmp, "RUNNING", digest=OTHER_DIGEST)
     monkeypatch.setattr(sbatch_mod, "get_status", fake_poller(["COMPLETED"]))
     (path_tmp / "slurmjob.ret").write_text("0\n")
-    sbatch_mod.sbatch(["--onchange=resubmit", "--complete=true"])
+    sbatch_mod.main(["--onchange=resubmit", "--complete=true"])
     assert fake_commands == ["true"]
     assert read_log(path_log, INP_DIGEST)[-1].endswith(" COMPLETED")
 
 
-def test_sbatch_complete_raise_keeps_complete_job(
+def test_main_complete_raise_keeps_complete_job(
     path_tmp: Path, monkeypatch, inp_digest, fake_commands: list[str]
 ):
     write_job_script(path_tmp)
     monkeypatch.chdir(path_tmp)
     setup_log(path_tmp, "COMPLETED", digest=OTHER_DIGEST)
     (path_tmp / "slurmjob.ret").write_text("0\n")
-    sbatch_mod.sbatch(["--onchange=raise", "--complete=true"])
+    sbatch_mod.main(["--onchange=raise", "--complete=true"])
     assert fake_commands == ["true"]
 
 
-def test_sbatch_complete_raise_incomplete_job(
+def test_main_complete_raise_incomplete_job(
     path_tmp: Path, monkeypatch, inp_digest, fake_commands: list[str]
 ):
     write_job_script(path_tmp)
     monkeypatch.chdir(path_tmp)
     setup_log(path_tmp, "COMPLETED", digest=OTHER_DIGEST)
     with pytest.raises(InpDigestError):
-        sbatch_mod.sbatch(["--onchange=raise", "--complete=false"])
+        sbatch_mod.main(["--onchange=raise", "--complete=false"])
     assert fake_commands == ["false"]
 
 
-def test_sbatch_complete_ignore(path_tmp: Path, monkeypatch, inp_digest, fake_commands: list[str]):
+def test_main_complete_ignore(path_tmp: Path, monkeypatch, inp_digest, fake_commands: list[str]):
     # With onchange=ignore, the outputs are accepted without asking.
     write_job_script(path_tmp)
     monkeypatch.chdir(path_tmp)
     path_log = setup_log(path_tmp, "COMPLETED", digest=OTHER_DIGEST)
     (path_tmp / "slurmjob.ret").write_text("0\n")
-    sbatch_mod.sbatch(["--onchange=ignore", "--complete=false"])
+    sbatch_mod.main(["--onchange=ignore", "--complete=false"])
     assert fake_commands == []
     assert read_digest(path_log) == OTHER_DIGEST
 
 
-def test_sbatch_complete_failed_job(
+def test_main_complete_failed_job(
     path_tmp: Path, monkeypatch, inp_digest, fake_commands: list[str]
 ):
     # Keeping a job does not hide its failure.
@@ -1308,7 +1308,7 @@ def test_sbatch_complete_failed_job(
     monkeypatch.chdir(path_tmp)
     setup_log(path_tmp, "FAILED", digest=OTHER_DIGEST)
     with pytest.raises(RuntimeError, match="Job ended with status 'FAILED'"):
-        sbatch_mod.sbatch(["--onchange=resubmit", "--complete=true"])
+        sbatch_mod.main(["--onchange=resubmit", "--complete=true"])
     assert fake_commands == ["true"]
 
 

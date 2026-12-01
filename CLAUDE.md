@@ -33,7 +33,8 @@ The package is organized around two layers:
   Its `sbatch()` function calls `stepup.core.api.run()`
   to register a `sq-sbatch-and-wait` step with StepUp Core.
 
-- **Individual command modules** each implement a function that serves as a CLI entry point.
+- **Individual command modules** each implement a function `main()`
+  that serves as a CLI entry point.
   These are registered via `[project.scripts]` in `pyproject.toml`.
   `sq-sbatch-and-wait` is invoked by StepUp steps as an external command,
   and runs in the working directory of the job.
