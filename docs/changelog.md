@@ -44,6 +44,8 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
 - `sbatch()` raises a `StepUpError` for an invalid `ext`, `onchange` or `complete`,
   instead of a `ValueError`.
   `StepUpError` is a subclass of `ValueError`.
+- The error messages about the arguments of `sbatch()` write the name of the argument
+  in backticks and quote values, as StepUp Core does.
 - The command line of `sq-sbatch-and-wait` resembles the arguments of `sbatch()`.
   The extension of the job script is given with the option `--ext`,
   instead of as a positional argument,

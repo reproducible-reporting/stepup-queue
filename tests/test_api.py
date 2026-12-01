@@ -48,14 +48,16 @@ def test_sbatch_normalize_ext(run_calls: list[RunCall], ext: str, expected: str)
 
 @pytest.mark.parametrize("ext", [".log", "out", ".err", ".ret", ".LOG", "Out"])
 def test_sbatch_invalid_ext(run_calls: list[RunCall], ext: str):
-    with pytest.raises(StepUpError, match=r"Invalid extension .* \.log, \.out, \.err, \.ret\."):
+    with pytest.raises(
+        StepUpError, match=r"`ext` must not be one of '\.log', '\.out', '\.err', '\.ret', got "
+    ):
         api_mod.sbatch("job", ext=ext)
     assert run_calls == []
 
 
 def test_sbatch_invalid_onchange(run_calls: list[RunCall]):
     with pytest.raises(
-        StepUpError, match=r"Invalid onchange policy 'whatever'\. Must be one of: raise, resubmit"
+        StepUpError, match=r"`onchange` must be one of 'raise', 'resubmit', .*, got 'whatever'"
     ):
         api_mod.sbatch("job", onchange="whatever")
     assert run_calls == []
@@ -63,6 +65,6 @@ def test_sbatch_invalid_onchange(run_calls: list[RunCall]):
 
 @pytest.mark.parametrize("complete", ["", "  "])
 def test_sbatch_empty_complete(run_calls: list[RunCall], complete: str):
-    with pytest.raises(StepUpError, match="must not be empty"):
+    with pytest.raises(StepUpError, match="`complete` must not be empty"):
         api_mod.sbatch("job", complete=complete)
     assert run_calls == []

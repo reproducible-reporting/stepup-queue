@@ -38,9 +38,8 @@ def normalize_ext(ext: str) -> str:
     elif not ext.startswith("."):
         ext = f".{ext}"
     if ext.lower() in RESERVED_EXTS:
-        raise StepUpError(
-            f"Invalid extension {ext!r}. Must not be one of: {', '.join(RESERVED_EXTS)}."
-        )
+        reserved = ", ".join(map(repr, RESERVED_EXTS))
+        raise StepUpError(f"`ext` must not be one of {reserved}, got {ext!r}.")
     return ext
 
 
@@ -65,5 +64,5 @@ def check_complete(complete: str) -> str:
         When the command is empty or only whitespace.
     """
     if complete.strip() == "":
-        raise StepUpError("The complete command must not be empty.")
+        raise StepUpError(f"`complete` must not be empty, got {complete!r}.")
     return complete

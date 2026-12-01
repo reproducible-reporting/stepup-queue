@@ -127,9 +127,8 @@ def sbatch(
     """
     ext = normalize_ext(ext)
     if onchange is not None and onchange not in ONCHANGE_POLICIES:
-        raise StepUpError(
-            f"Invalid onchange policy {onchange!r}. Must be one of: {', '.join(ONCHANGE_POLICIES)}."
-        )
+        policies = ", ".join(map(repr, ONCHANGE_POLICIES))
+        raise StepUpError(f"`onchange` must be one of {policies}, got {onchange!r}.")
     if complete is not None:
         check_complete(complete)
     # The options are written in a fixed order, and only when they differ from the default,
