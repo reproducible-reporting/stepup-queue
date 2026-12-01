@@ -14,7 +14,7 @@ RESERVED_EXTS = (".log", ".out", ".err", ".ret")
 """The extensions of the files that StepUp Queue and SLURM write next to the job script."""
 
 
-def normalize_ext(ext: str) -> str:
+def normalize_ext(ext: str, name: str) -> str:
     """Check the extension of the job script `slurmjob{ext}` and add a leading dot if needed.
 
     Parameters
@@ -22,6 +22,8 @@ def normalize_ext(ext: str) -> str:
     ext
         The extension, with or without a leading dot.
         An empty string stands for `.sh`.
+    name
+        The name of the argument, used in the error message.
 
     Returns
     -------
@@ -39,11 +41,11 @@ def normalize_ext(ext: str) -> str:
         ext = f".{ext}"
     if ext.lower() in RESERVED_EXTS:
         reserved = ", ".join(map(repr, RESERVED_EXTS))
-        raise StepUpError(f"`ext` must not be one of {reserved}, got {ext!r}.")
+        raise StepUpError(f"`{name}` must not be one of {reserved}, got {ext!r}.")
     return ext
 
 
-def check_complete(complete: str) -> str:
+def check_complete(complete: str | None, name: str) -> str | None:
     """Check the command that tells whether the outputs of a job are complete.
 
     An empty command is rejected because it succeeds, so it would always keep the job.
@@ -51,7 +53,9 @@ def check_complete(complete: str) -> str:
     Parameters
     ----------
     complete
-        The shell command.
+        The shell command, or `None` when there is none.
+    name
+        The name of the argument, used in the error message.
 
     Returns
     -------
@@ -63,6 +67,6 @@ def check_complete(complete: str) -> str:
     StepUpError
         When the command is empty or only whitespace.
     """
-    if complete.strip() == "":
-        raise StepUpError(f"`complete` must not be empty, got {complete!r}.")
+    if complete is not None and complete.strip() == "":
+        raise StepUpError(f"`{name}` must not be empty, got {complete!r}.")
     return complete

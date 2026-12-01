@@ -688,7 +688,13 @@ def main(argv: Sequence[str] | None = None) -> None:
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
-    """Parse and check the command-line arguments of `sq-sbatch-and-wait`."""
+    """Parse and check the command-line arguments of `sq-sbatch-and-wait`.
+
+    Returns
+    -------
+    args
+        The arguments, with a leading dot added to `ext` if needed.
+    """
     parser = argparse.ArgumentParser(
         prog="sq-sbatch-and-wait",
         description="Submit the SLURM job script in the current directory, "
@@ -696,7 +702,6 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--ext",
-        type=parse_ext_option,
         default=DEFAULT_EXT,
         help="The extension of the job script, whose name is slurmjob followed by EXT. "
         f"The default is {DEFAULT_EXT}, and {', '.join(RESERVED_EXTS)} are not allowed.",
@@ -715,29 +720,18 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--complete",
-        type=parse_complete_option,
         metavar="COMMAND",
         help="A shell command whose zero exit code means that the outputs of the job "
         "are complete, so that the job is kept when its inputs have changed. "
         "It is not used with --onchange=ignore.",
     )
-    return parser.parse_args(argv)
-
-
-def parse_ext_option(value: str) -> str:
-    """Check the value of the `--ext` option and add a leading dot if needed."""
+    args = parser.parse_args(argv)
     try:
-        return normalize_ext(value)
+        args.ext = normalize_ext(args.ext, "--ext")
+        check_complete(args.complete, "--complete")
     except StepUpError as exc:
-        raise argparse.ArgumentTypeError(str(exc)) from exc
-
-
-def parse_complete_option(value: str) -> str:
-    """Check the value of the `--complete` option."""
-    try:
-        return check_complete(value)
-    except StepUpError as exc:
-        raise argparse.ArgumentTypeError(str(exc)) from exc
+        parser.error(str(exc))
+    return args
 
 
 if __name__ == "__main__":

@@ -130,12 +130,11 @@ def sbatch(
     These substitutions are based on the state of `os.environ` in the calling script,
     at the time this function is called, not when the step is executed.
     """
-    ext = normalize_ext(ext)
+    ext = normalize_ext(ext, "ext")
     if onchange is not None and onchange not in ONCHANGE_POLICIES:
         policies = ", ".join(map(repr, ONCHANGE_POLICIES))
         raise StepUpError(f"`onchange` must be one of {policies}, got {onchange!r}.")
-    if complete is not None:
-        check_complete(complete)
+    check_complete(complete, "complete")
     # The options are written in a fixed order, and only when they differ from the default,
     # because the command is part of the input digest that `slurmjob.log` records.
     parts = ["sq-sbatch-and-wait"]

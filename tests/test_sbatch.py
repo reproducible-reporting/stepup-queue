@@ -988,7 +988,7 @@ def test_main_ext_without_dot(fake_submit: list[tuple], monkeypatch):
 def test_main_invalid_ext(fake_submit: list[tuple], capsys, ext: str):
     with pytest.raises(SystemExit):
         sbatch_mod.main([f"--ext={ext}"])
-    assert "argument --ext: `ext` must not be one of" in capsys.readouterr().err
+    assert "sq-sbatch-and-wait: error: `--ext` must not be one of" in capsys.readouterr().err
     assert fake_submit == []
 
 
@@ -996,7 +996,7 @@ def test_main_invalid_ext(fake_submit: list[tuple], capsys, ext: str):
 def test_main_empty_complete(fake_submit: list[tuple], capsys, complete: str):
     with pytest.raises(SystemExit):
         sbatch_mod.main([f"--complete={complete}"])
-    assert "argument --complete: `complete` must not be empty" in capsys.readouterr().err
+    assert "sq-sbatch-and-wait: error: `--complete` must not be empty" in capsys.readouterr().err
     assert fake_submit == []
 
 
