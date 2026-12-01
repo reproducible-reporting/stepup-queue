@@ -3,7 +3,7 @@
 """Application programming interface for StepUp Queue."""
 
 import shlex
-from collections.abc import Collection
+from collections.abc import Iterable
 
 from stepup.core.api import run
 from stepup.core.exceptions import StepUpError
@@ -19,10 +19,10 @@ __all__ = ("sbatch",)
 def sbatch(
     workdir: StrPath,
     *,
-    inp: StrPath | Collection[StrPath] = (),
-    env: str | Collection[str] = (),
-    out: StrPath | Collection[StrPath] = (),
-    vol: StrPath | Collection[StrPath] = (),
+    inp: StrPath | Iterable[StrPath] = (),
+    env: str | Iterable[str] = (),
+    out: StrPath | Iterable[StrPath] = (),
+    vol: StrPath | Iterable[StrPath] = (),
     ext: str = ".sh",
     rc: str | None = None,
     onchange: str | None = None,
