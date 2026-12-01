@@ -9,6 +9,7 @@ from collections.abc import Sequence
 
 from rich.console import Console
 
+from stepup.core.exceptions import ReportedError
 from stepup.core.extapi import console_script
 from stepup.core.path import Path
 
@@ -59,8 +60,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             for job_id, path_log, status in cluster_jobs:
                 print_cancel_command(console, [job_id], cluster, f"{path_log} {status}")
     if not all_good:
-        console.print("[red]Some jobs could not be cancelled. See messages above.[/]")
-        sys.exit(1)
+        raise ReportedError("Some jobs could not be cancelled. See messages above.")
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:

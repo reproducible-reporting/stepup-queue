@@ -76,8 +76,9 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   Examples are an invalid environment variable, a job script that StepUp Queue cannot submit,
   a log file that cannot be used, changed inputs with `onchange="raise"`,
   an `sbatch` command that keeps failing, a job that does not complete successfully,
-  and `sq-sbatch-and-wait` run outside a step.
-  Before, `sq-sbatch-and-wait` ended with a traceback in these cases.
+  `sq-sbatch-and-wait` run outside a step, and a failing `scancel` in `sq-cancel-jobs`.
+  Before, `sq-sbatch-and-wait` ended with a traceback in these cases,
+  and `sq-cancel-jobs` printed its message on standard output.
   With `STEPUP_DEBUG=1`, the traceback is shown instead.
   The scripts use `console_script()` of StepUp Core, as described in
   [Errors](https://reproducible-reporting.github.io/stepup-core/extending/console_scripts/#errors).

@@ -251,4 +251,7 @@ def test_scancel_failure(path_tmp: Path, monkeypatch, capsys):
     with pytest.raises(SystemExit) as exc_info:
         main(["--commit"])
     assert exc_info.value.code == 1
-    assert "Some jobs could not be cancelled." in capsys.readouterr().out
+    err = capsys.readouterr().err
+    assert err.endswith(
+        "sq-cancel-jobs: error: Some jobs could not be cancelled. See messages above.\n"
+    )
