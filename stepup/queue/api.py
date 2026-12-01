@@ -31,7 +31,7 @@ def sbatch(
     resources: dict[str, int] | str | None = None,
     duration: float | None = None,
 ) -> StepInfo:
-    """Submit a SLURM job script.
+    """Submit a SLURM job script and wait until the job has finished.
 
     The following filename conventions are used in the given working directory:
 
