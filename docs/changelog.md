@@ -19,78 +19,58 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
 
 ## [Unreleased][]
 
+(no changes yet)
+
+## [3.0.0a0][] - 2026-12-01 {: #v3.0.0a0 }
+
+Compatibility with StepUp Core 4.3, renamed environment variables and clearer error reporting.
+
 ### Added
 
 - The environment variables of StepUp Queue are registered with StepUp Core,
-  so that `stepup config` lists them in a group of their own,
-  instead of as unrecognized variables without effect,
-  and reports a value that StepUp Queue cannot use on the line of the variable.
+  so that `stepup config` lists them in a group of their own and reports invalid values.
 
 ### Changed
 
-- StepUp Core 4.3.0 or newer is required.
+- StepUp Core 4.3.0a2 or newer is required.
 - All environment variables of StepUp Queue now start with `STEPUP_QUEUE_`,
   following the naming convention of StepUp Core for extension packages.
   The old names no longer have an effect and must be renamed as follows:
-    - `STEPUP_SBATCH_CACHE_TIMEOUT` → `STEPUP_QUEUE_CACHE_TIMEOUT`
-    - `STEPUP_SBATCH_CANCEL_TIMEOUT` → `STEPUP_QUEUE_CANCEL_TIMEOUT`
-    - `STEPUP_SBATCH_POLLING_MAX` → `STEPUP_QUEUE_POLLING_MAX`
-    - `STEPUP_SBATCH_POLLING_MIN` → `STEPUP_QUEUE_POLLING_MIN`
-    - `STEPUP_SBATCH_RETRY_DELAY_MAX` → `STEPUP_QUEUE_RETRY_DELAY_MAX`
-    - `STEPUP_SBATCH_RETRY_DELAY_MIN` → `STEPUP_QUEUE_RETRY_DELAY_MIN`
-    - `STEPUP_SBATCH_RETRY_NUM` → `STEPUP_QUEUE_RETRY_NUM`
-    - `STEPUP_SBATCH_UNLISTED_TIMEOUT` → `STEPUP_QUEUE_UNLISTED_TIMEOUT`
-    - `STEPUP_SACCT_START_TIME` → `STEPUP_QUEUE_SACCT_START_TIME`
-- An invalid value of a `STEPUP_QUEUE_*` variable raises a `ConfigError` of StepUp Core,
-  which is a subclass of `ValueError`.
-- `sbatch()` raises a `StepUpError` for an invalid `ext`, `onchange` or `complete`,
-  instead of a `ValueError`.
-  `StepUpError` is a subclass of `ValueError`.
-- The error messages about the arguments of `sbatch()` write the name of the argument
-  in backticks and quote values, as StepUp Core does.
-- The command line of `sq-sbatch-and-wait` resembles the arguments of `sbatch()`.
-  The extension of the job script is given with the option `--ext`,
-  instead of as a positional argument,
-  and `sq-sbatch-and-wait --help` describes all options.
-- Because the command of a step is part of the input digest recorded in `slurmjob.log`,
-  every step with a job script whose extension is not `.sh`
-  applies its `onchange` policy once after upgrading,
-  also when its job has finished.
-  The default policy `raise` fails such a step, and `resubmit` submits its job again.
-  To keep the existing jobs, build the workflow once with `STEPUP_QUEUE_ONCHANGE=ignore`.
-  This variable only applies to steps that do not set `onchange` in `plan.py`.
-  Steps with a job script `slurmjob.sh` are not affected.
-- `sbatch()` leaves `--complete` out of the command when `onchange="ignore"`,
-  because `sq-sbatch-and-wait` does not use it with that policy,
-  so that changing `complete` no longer makes the step run again.
-  A step with both arguments applies the `ignore` policy once after upgrading,
-  which keeps its existing job.
-- The console scripts call a function `main()` in their modules,
+    - `STEPUP_SBATCH_CACHE_TIMEOUT` -> `STEPUP_QUEUE_CACHE_TIMEOUT`
+    - `STEPUP_SBATCH_CANCEL_TIMEOUT` -> `STEPUP_QUEUE_CANCEL_TIMEOUT`
+    - `STEPUP_SBATCH_POLLING_MAX` -> `STEPUP_QUEUE_POLLING_MAX`
+    - `STEPUP_SBATCH_POLLING_MIN` -> `STEPUP_QUEUE_POLLING_MIN`
+    - `STEPUP_SBATCH_RETRY_DELAY_MAX` -> `STEPUP_QUEUE_RETRY_DELAY_MAX`
+    - `STEPUP_SBATCH_RETRY_DELAY_MIN` -> `STEPUP_QUEUE_RETRY_DELAY_MIN`
+    - `STEPUP_SBATCH_RETRY_NUM` -> `STEPUP_QUEUE_RETRY_NUM`
+    - `STEPUP_SBATCH_UNLISTED_TIMEOUT` -> `STEPUP_QUEUE_UNLISTED_TIMEOUT`
+    - `STEPUP_SACCT_START_TIME` -> `STEPUP_QUEUE_SACCT_START_TIME`
+- The extension of the job script is passed to `sq-sbatch-and-wait` with the option `--ext`
+  instead of as a positional argument, and `sq-sbatch-and-wait --help` describes all options.
+  `sbatch()` no longer passes `--complete` when `onchange="ignore"`, because it has no effect,
+  so that changing `complete` no longer makes such a step run again.
+- **Upgrade note:** Because the command of a step is part of the input digest in `slurmjob.log`,
+  the changes above alter the digest of steps whose job script extension is not `.sh`.
+  Such steps apply their `onchange` policy once after upgrading, also when the job has finished.
+  The default policy `raise` fails the step, and `resubmit` submits the job again.
+  To keep the existing jobs, build the workflow once with `STEPUP_QUEUE_ONCHANGE=ignore`,
+  which applies to steps without an `onchange` argument.
+- `sbatch()` raises a `StepUpError` (a subclass of `ValueError`) for an invalid argument,
+  with an error message in the style of StepUp Core,
+  which lists the reserved extensions (now including `.ret`) or the allowed `onchange` policies.
+- All console scripts report errors that the user can fix
+  (invalid settings or arguments, an unusable job script or log file,
+  failing or missing SLURM commands, a failed job, ...)
+  as `<prog>: error: <message>` on standard error, with exit status 1 and without a traceback.
+  Set `STEPUP_DEBUG=1` to see the traceback.
+  See the section
+  [Errors](https://reproducible-reporting.github.io/stepup-core/extending/console_scripts/#errors)
+  in the StepUp Core documentation.
+- The functions behind the console scripts are renamed to `main()`,
   as in StepUp Core and the other extension packages.
-  The functions `sbatch()` in `stepup.queue.sbatch`, `cancel_jobs()` in `stepup.queue.cancel_jobs`
-  and `remove_jobs()` in `stepup.queue.remove_jobs` are renamed to `main()`,
-  so that `sbatch()` only refers to the function of `stepup.queue.api` that defines a step.
-- All console scripts report a failure that the user can fix without changing the script
-  as `<prog>: error: <message>` on standard error, with exit status 1 and without a traceback,
-  both in a step and when they are run by hand.
-  Examples are an invalid environment variable, a job script that StepUp Queue cannot submit,
-  a log file that cannot be used, changed inputs with `onchange="raise"`,
-  an `sbatch` command that keeps failing, a job that does not complete successfully,
-  `sq-sbatch-and-wait` run outside a step, a failing `scancel` in `sq-cancel-jobs`,
-  and a SLURM command that is not installed, such as `sbatch`, `sacct` or `scancel`.
-  Before, `sq-sbatch-and-wait` ended with a traceback in these cases,
-  and `sq-cancel-jobs` printed its message on standard output.
-  With `STEPUP_DEBUG=1`, the traceback is shown instead.
-  The scripts use `console_script()` of StepUp Core, as described in
-  [Errors](https://reproducible-reporting.github.io/stepup-core/extending/console_scripts/#errors).
-- `sq-sbatch-and-wait` reads each `STEPUP_QUEUE_*` variable when it needs the value,
-  instead of when it starts.
-  An invalid value of a variable that a run does not use, e.g. `STEPUP_QUEUE_CANCEL_TIMEOUT`
-  without a resubmission, no longer stops the script.
-- `LogError` in `stepup.queue.log` is the base class of `InpDigestError`, `NoSubmissionError`
-  and `InterruptedSubmissionError`, and a subclass of `ValueError` and of `ReportedError`.
-  The functions of `stepup.queue.log` raise it for every log file they cannot use,
-  also for an invalid timestamp or job ID, which raised a plain `ValueError` before.
+  Only `stepup.queue.api.sbatch()` keeps the name `sbatch()`.
+- `LogError` in `stepup.queue.log` is the base class of all errors about unusable log files,
+  including an invalid timestamp or job ID, which raised a plain `ValueError` before.
 - `sq-remove-jobs` ends each line of its output with `# STATUS` instead of `# state=STATUS`,
   like `sq-cancel-jobs`.
 
@@ -98,22 +78,18 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
 
 - `sq-remove-jobs --all` only removes the directories of jobs that have ended,
   as its description says.
-  Before, it also removed the directories of pending and running jobs,
-  without cancelling them, and of jobs whose `slurmjob.log` could not be read.
-  Cancel a job with `sq-cancel-jobs` before removing its directory.
-- The error of `sbatch()` for an invalid `ext` also lists `.ret` as a reserved extension,
-  and the error for an invalid `onchange` lists the allowed policies.
-- `sq-sbatch-and-wait` rejects the same extensions as `sbatch()`,
-  with a usage error that names the option `--ext`.
-- `sq-sbatch-and-wait` rejects a `--complete` command that is empty or only whitespace,
-  with a usage error that names the option, as `sbatch()` does.
-  Such a command succeeds, so a job whose inputs had changed was always kept.
-- `sbatch()` and `sq-sbatch-and-wait` reject a reserved extension in any case, e.g. `.LOG`,
+  Before, it also removed the directories of pending and running jobs, without cancelling them,
+  and of jobs whose `slurmjob.log` could not be read.
+- Invalid values of environment variables are reported as a `ConfigError` of StepUp Core
+  (a subclass of `ValueError`), e.g. an unknown `STEPUP_QUEUE_ONCHANGE` policy,
+  which was treated as `raise`, a negative timeout, polling interval or retry delay,
+  or a `STEPUP_QUEUE_RETRY_NUM` below one.
+  `sq-sbatch-and-wait` only reads the variables it needs,
+  so an invalid value of an unused variable does not stop it.
+- `sq-sbatch-and-wait` validates `--ext` and `--complete` in the same way as `sbatch()`.
+  Before, an empty `--complete` command was accepted, which always kept the existing job.
+- Reserved extensions of the job script are rejected in any case, e.g. `.LOG`,
   because the default file systems of macOS and Windows do not distinguish case.
-- An invalid value of `STEPUP_QUEUE_ONCHANGE` is reported as an error,
-  instead of being treated as `raise`.
-- A negative value of a timeout, polling interval or retry delay is reported as an error,
-  as is a `STEPUP_QUEUE_RETRY_NUM` below one, which would never submit the job.
 
 ## [2.1.0][] - 2026-11-20 {: #v2.1.0 }
 
@@ -363,6 +339,7 @@ It was adapted to integrate well with StepUp Core 3.
 This release also features the `stepup canceljobs` tool, which was not present in Parman.
 
 [Unreleased]: https://github.com/reproducible-reporting/stepup-queue
+[3.0.0a0]: https://github.com/reproducible-reporting/stepup-queue/releases/tag/v3.0.0a0
 [2.1.0]: https://github.com/reproducible-reporting/stepup-queue/releases/tag/v2.1.0
 [2.0.1]: https://github.com/reproducible-reporting/stepup-queue/releases/tag/v2.0.1
 [2.0.0]: https://github.com/reproducible-reporting/stepup-queue/releases/tag/v2.0.0
