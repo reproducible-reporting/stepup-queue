@@ -102,7 +102,7 @@ def sbatch(
         The command is not used with `onchange="ignore"`,
         because that policy keeps the existing job anyway.
     optional
-        If `True`, the step is only executed when needed by other steps.
+        When `True`, the step is only executed when needed by other steps.
     resources
         Named resources required to run this step, e.g. `{"gpu": 1}`.
         See `stepup.core.api.step()` for details.

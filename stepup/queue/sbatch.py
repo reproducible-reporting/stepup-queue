@@ -78,9 +78,9 @@ def keep_complete_job(complete: str) -> bool:
     Returns
     -------
     kept
-        True if the input digest in the log was replaced by the current one,
+        `True` if the input digest in the log was replaced by the current one,
         so that the existing job is treated as if it had been submitted with the current inputs.
-        False if the inputs did not change, if no job was submitted,
+        `False` if the inputs did not change, if no job was submitted,
         or if the command reports incomplete outputs.
     """
     inp_digest = get_inp_digest()
@@ -124,7 +124,7 @@ def submit_once_and_wait(
         A resource configuration needed before calling sbatch.
         This is executed in the same shell, right before calling sbatch.
     validate_inp_digest
-        If False, the input digest is not checked.
+        When `False`, the input digest is not checked.
         This is useful when the job script is modified but the changes are harmless.
     """
     inp_digest = get_inp_digest()
@@ -235,16 +235,16 @@ def _read_or_poll_status(
         The status from the previous iteration.
         If the status does not change, nothing is added to the log file.
     first
-        True if this is the first call to _read_or_poll_status in this process.
+        Whether this is the first call to `_read_or_poll_status()` in this process.
 
     Returns
     -------
     status
         The status result obtained by polling the scheduler.
     done
-        True when the waiting is over.
+        `True` when the waiting is over.
     called
-        True if the scheduler was polled, False if the status was obtained from the log.
+        `True` if the scheduler was polled, `False` if the status was obtained from the log.
     """
     # First try to replay previously logged states
     called = False
@@ -367,7 +367,7 @@ def get_status(jobid: int, cluster: str | None, first: bool) -> tuple[float, str
     cluster
         The cluster to which the job was submitted.
     first
-        True if this is the first call to get_status in this process.
+        Whether this is the first call to `get_status()` in this process.
 
     Returns
     -------
@@ -378,7 +378,7 @@ def get_status(jobid: int, cluster: str | None, first: bool) -> tuple[float, str
         or `invalid` if sacct failed (retry sacct later),
         or `unlisted` if the job is not found (probably ended long ago).
     called
-        True if sacct was called, False if the status was obtained from the cache.
+        `True` if sacct was called, `False` if the status was obtained from the cache.
     """
     # Load cached output or run again
     command = f"sacct -o 'jobid,state' -PXn -S {SACCT_START}"
@@ -408,7 +408,7 @@ def cached_run(
     cache_timeout
         The waiting time between two actual calls.
     first
-        True if this is the first call to cached_run in this process.
+        Whether this is the first call to `cached_run()` in this process.
 
     Returns
     -------
@@ -419,7 +419,7 @@ def cached_run(
     returncode
         The return code of the (cached) command.
     called
-        True if the command was executed, False if the output was read from the cache.
+        `True` if the command was executed, `False` if the output was read from the cache.
 
     Notes
     -----
