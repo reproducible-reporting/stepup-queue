@@ -32,22 +32,31 @@ def test_sbatch_options(run_calls: list[RunCall]):
     )
     assert shlex.split(run_calls[0].command) == [
         "sq-sbatch-and-wait",
-        ".py",
+        "--ext=.py",
         "--rc=module swap cluster/joltik",
         "--onchange=resubmit",
         "--complete=test -f out.txt && test -f done.txt",
     ]
 
 
+@pytest.mark.parametrize(("ext", "expected"), [("", ".sh"), (".sh", ".sh"), ("py", ".py")])
+def test_sbatch_normalize_ext(run_calls: list[RunCall], ext: str, expected: str):
+    api_mod.sbatch("job", ext=ext)
+    assert run_calls[0].kwargs["inp"][0] == f"slurmjob{expected}"
+    assert ("--ext" in run_calls[0].command) == (expected != ".sh")
+
+
 @pytest.mark.parametrize("ext", [".log", "out", ".err", ".ret"])
 def test_sbatch_invalid_ext(run_calls: list[RunCall], ext: str):
-    with pytest.raises(StepUpError, match="Invalid extension"):
+    with pytest.raises(StepUpError, match=r"Invalid extension .* \.log, \.out, \.err, \.ret\."):
         api_mod.sbatch("job", ext=ext)
     assert run_calls == []
 
 
 def test_sbatch_invalid_onchange(run_calls: list[RunCall]):
-    with pytest.raises(StepUpError, match="Invalid onchange policy"):
+    with pytest.raises(
+        StepUpError, match=r"Invalid onchange policy 'whatever'\. Must be one of: raise, resubmit"
+    ):
         api_mod.sbatch("job", onchange="whatever")
     assert run_calls == []
 

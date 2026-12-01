@@ -44,9 +44,24 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
 - `sbatch()` raises a `StepUpError` for an invalid `ext`, `onchange` or `complete`,
   instead of a `ValueError`.
   `StepUpError` is a subclass of `ValueError`.
+- The command line of `sq-sbatch-and-wait` resembles the arguments of `sbatch()`.
+  The extension of the job script is given with the option `--ext`,
+  instead of as a positional argument,
+  and `sq-sbatch-and-wait --help` describes all options.
+- Because the command of a step is part of the input digest recorded in `slurmjob.log`,
+  every step with a job script whose extension is not `.sh`
+  applies its `onchange` policy once after upgrading,
+  also when its job has finished.
+  The default policy `raise` fails such a step, and `resubmit` submits its job again.
+  To keep the existing jobs, build the workflow once with `STEPUP_QUEUE_ONCHANGE=ignore`.
+  This variable only applies to steps that do not set `onchange` in `plan.py`.
+  Steps with a job script `slurmjob.sh` are not affected.
 
 ### Fixed
 
+- The error of `sbatch()` for an invalid `ext` also lists `.ret` as a reserved extension,
+  and the error for an invalid `onchange` lists the allowed policies.
+- `sq-sbatch-and-wait` rejects the same extensions as `sbatch()`, with a usage error.
 - An invalid value of `STEPUP_QUEUE_ONCHANGE` is reported as an error,
   instead of being treated as `raise`.
 - A negative value of a timeout, polling interval or retry delay is reported as an error,

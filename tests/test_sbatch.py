@@ -951,8 +951,22 @@ def test_sbatch_defaults(fake_submit: list[tuple], monkeypatch):
 
 def test_sbatch_arguments(fake_submit: list[tuple], monkeypatch):
     monkeypatch.delenv("STEPUP_QUEUE_ONCHANGE", raising=False)
-    sbatch_mod.sbatch([".py", "--rc=module swap cluster/joltik"])
+    sbatch_mod.sbatch(["--ext=.py", "--rc=module swap cluster/joltik"])
     assert fake_submit == [(".py", "module swap cluster/joltik", True)]
+
+
+def test_sbatch_ext_without_dot(fake_submit: list[tuple], monkeypatch):
+    monkeypatch.delenv("STEPUP_QUEUE_ONCHANGE", raising=False)
+    sbatch_mod.sbatch(["--ext=py"])
+    assert fake_submit == [(".py", None, True)]
+
+
+@pytest.mark.parametrize("ext", [".log", "out", ".err", ".ret"])
+def test_sbatch_invalid_ext(fake_submit: list[tuple], capsys, ext: str):
+    with pytest.raises(SystemExit):
+        sbatch_mod.sbatch([f"--ext={ext}"])
+    assert "argument --ext: Invalid extension" in capsys.readouterr().err
+    assert fake_submit == []
 
 
 def test_sbatch_onchange_ignore(fake_submit: list[tuple]):

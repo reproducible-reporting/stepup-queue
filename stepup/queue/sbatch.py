@@ -13,10 +13,12 @@ import time
 from collections.abc import Sequence
 from datetime import datetime
 
+from stepup.core.exceptions import StepUpError
 from stepup.core.extapi import record_subprocess, run_subprocess
 from stepup.core.path import Path, get_root
 
 from .env_vars import ONCHANGE_POLICIES, read_env_var
+from .jobscript import RESERVED_EXTS, normalize_ext
 from .log import (
     InpDigestError,
     InterruptedSubmissionError,
@@ -588,12 +590,7 @@ def cancel_and_wait(job_id: int, cluster: str | None):
 
 def sbatch(argv: Sequence[str] | None = None):
     """Submit a job and wait for it to complete. When called a second time, just wait."""
-    parser = argparse.ArgumentParser()
-    parser.add_argument("ext", nargs="?", default=".sh")
-    parser.add_argument("--rc", default=None)
-    parser.add_argument("--onchange", default=None, choices=ONCHANGE_POLICIES)
-    parser.add_argument("--complete", default=None)
-    args = parser.parse_args(argv)
+    args = parse_args(argv)
     if args.onchange is None:
         args.onchange = read_env_var("STEPUP_QUEUE_ONCHANGE", "raise")
 
@@ -617,6 +614,50 @@ def sbatch(argv: Sequence[str] | None = None):
                 cancel_and_wait(job_id, cluster)
         path_log.remove_p()
     submit_once_and_wait(args.ext, args.rc, args.onchange != "ignore")
+
+
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    """Parse command-line arguments."""
+    parser = argparse.ArgumentParser(
+        prog="sq-sbatch-and-wait",
+        description="Submit the SLURM job script in the current directory, "
+        "unless this was done before, and wait until the job has finished.",
+    )
+    parser.add_argument(
+        "--ext",
+        type=parse_ext_option,
+        default=".sh",
+        help="The extension of the job script, whose name is slurmjob followed by EXT. "
+        f"The default is .sh, and {', '.join(RESERVED_EXTS)} are not allowed.",
+    )
+    parser.add_argument(
+        "--rc",
+        metavar="COMMANDS",
+        help="A resource configuration, i.e. shell commands that are executed "
+        "right before sbatch, in the same shell.",
+    )
+    parser.add_argument(
+        "--onchange",
+        choices=ONCHANGE_POLICIES,
+        help="The policy when the inputs of a previously submitted job have changed. "
+        "The default is ${STEPUP_QUEUE_ONCHANGE} or raise if the variable is unset.",
+    )
+    parser.add_argument(
+        "--complete",
+        metavar="COMMAND",
+        help="A shell command whose zero exit code means that the outputs of the job "
+        "are complete, so that the job is kept when its inputs have changed. "
+        "It is not used with --onchange=ignore.",
+    )
+    return parser.parse_args(argv)
+
+
+def parse_ext_option(value: str) -> str:
+    """Check the value of the `--ext` option and add a leading dot if needed."""
+    try:
+        return normalize_ext(value)
+    except StepUpError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
 
 
 if __name__ == "__main__":

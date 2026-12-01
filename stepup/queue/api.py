@@ -11,6 +11,7 @@ from stepup.core.path import StrPath, coerce_paths
 from stepup.core.stepinfo import StepInfo
 
 from .env_vars import ONCHANGE_POLICIES
+from .jobscript import normalize_ext
 
 __all__ = ("sbatch",)
 
@@ -18,12 +19,12 @@ __all__ = ("sbatch",)
 def sbatch(
     workdir: StrPath,
     *,
+    inp: StrPath | Collection[StrPath] = (),
+    env: str | Collection[str] = (),
+    out: StrPath | Collection[StrPath] = (),
+    vol: StrPath | Collection[StrPath] = (),
     ext: str = ".sh",
     rc: str | None = None,
-    inp: Collection[StrPath] | StrPath = (),
-    env: Collection[str] | str = (),
-    out: Collection[StrPath] | StrPath = (),
-    vol: Collection[StrPath] | StrPath = (),
     onchange: str | None = None,
     complete: str | None = None,
     optional: bool = False,
@@ -48,16 +49,31 @@ def sbatch(
     If submitted, the step will wait until the job is finished.
     If already finished, the step will essentially be a no-op.
 
-    See `run()` documentation in StepUp Core for all optional arguments and return value.
-    Note that the `inp`, `out` and `vol` arguments are extended
-    with the files mentioned above and that any additional files you specify
-    are interpreted relative to the working directory.
-
     Parameters
     ----------
+    workdir
+        The working directory of the step, which contains the job script and the files above.
+        The job is submitted from this directory.
+        See `stepup.core.api.step()` for details.
+    inp
+        Input files of the job, in addition to the job script.
+        Relative paths are interpreted relative to `workdir`.
+        See `stepup.core.api.step()` for details.
+    env
+        Environment variables to which the job is sensitive.
+        See `stepup.core.api.step()` for details.
+    out
+        Output files of the job, in addition to `slurmjob.out`, `slurmjob.err` and `slurmjob.ret`.
+        Relative paths are interpreted relative to `workdir`.
+        See `stepup.core.api.step()` for details.
+    vol
+        Volatile files of the job, in addition to `slurmjob.log`.
+        Relative paths are interpreted relative to `workdir`.
+        See `stepup.core.api.step()` for details.
     ext
         The filename extension of the jobscript.
         The full name is `f"slurmjob{ext}"`.
+        A missing leading dot is added, and an empty string stands for `.sh`.
         Extensions `.log`, `.out`, `.err` and `.ret` are not allowed.
     rc
         A resource configuration to be executed before calling sbatch.
@@ -85,11 +101,21 @@ def sbatch(
         With `onchange="raise"`, an error is only raised when outputs are missing.
         The command is not used with `onchange="ignore"`,
         because that policy keeps the existing job anyway.
+    optional
+        If `True`, the step is only executed when needed by other steps.
+    resources
+        Named resources required to run this step, e.g. `{"gpu": 1}`.
+        See `stepup.core.api.step()` for details.
+        These resources are held by the step while it waits for the job,
+        and are unrelated to the resources that the job requests from SLURM.
+    duration
+        An initial estimate of the step's wall time in seconds.
+        See `stepup.core.api.step()` for details.
 
     Returns
     -------
     step_info
-        The `StepInfo` of the `sq-sbatch-and-wait` step, as returned by `run()` in StepUp Core.
+        Holds relevant information of the step, useful for defining follow-up steps.
 
     Raises
     ------
@@ -98,24 +124,23 @@ def sbatch(
         when `onchange` is not one of the policies above,
         or when `complete` is empty or only whitespace.
     """
-    if ext == "":
-        ext = ".sh"
-    elif ext[0] != ".":
-        ext = f".{ext}"
-    if ext in [".log", ".out", ".err", ".ret"]:
-        raise StepUpError(f"Invalid extension {ext}. The extension must not be .log, .out or .err.")
+    ext = normalize_ext(ext)
+    if onchange is not None and onchange not in ONCHANGE_POLICIES:
+        raise StepUpError(
+            f"Invalid onchange policy {onchange!r}. Must be one of: {', '.join(ONCHANGE_POLICIES)}."
+        )
+    if complete is not None and complete.strip() == "":
+        raise StepUpError("The complete command must not be empty.")
+    # The options are written in a fixed order, and only when they differ from the default,
+    # because the command is part of the input digest that `slurmjob.log` records.
     cmd = "sq-sbatch-and-wait"
     if ext != ".sh":
-        cmd += f" {ext}"
+        cmd += f" --ext={shlex.quote(ext)}"
     if rc is not None:
         cmd += f" --rc={shlex.quote(rc)}"
     if onchange is not None:
-        if onchange not in ONCHANGE_POLICIES:
-            raise StepUpError(f"Invalid onchange policy {onchange}.")
         cmd += f" --onchange={onchange}"
     if complete is not None:
-        if complete.strip() == "":
-            raise StepUpError("The complete command must not be empty.")
         cmd += f" --complete={shlex.quote(complete)}"
     return run(
         cmd,
