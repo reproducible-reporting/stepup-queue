@@ -723,7 +723,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         metavar="COMMAND",
         help="A shell command whose zero exit code means that the outputs of the job "
         "are complete, so that the job is kept when its inputs have changed. "
-        "It is not used with --onchange=ignore.",
+        "Only used when --onchange is not ignore.",
     )
     args = parser.parse_args(argv)
     try:

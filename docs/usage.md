@@ -112,6 +112,8 @@ only when `slurmjob.log` records a submitted job whose inputs have changed:
 
 Note that the `complete` command is part of the step,
 so changing the command is also a change of the step's inputs.
+With `onchange="ignore"` in `plan.py`, `sbatch()` leaves the command out of the step,
+so that changing it has no effect.
 The command should be cheap, because it runs on the machine where StepUp runs,
 and it should only succeed when the outputs are truly complete.
 For example, a job script can write each output to a temporary file and rename it at the end,

@@ -98,7 +98,7 @@ def sbatch(
         when outputs are missing.
         This is useful for job scripts that skip work whose outputs already exist.
         With `onchange="raise"`, an error is only raised when outputs are missing.
-        The command is not used with `onchange="ignore"`,
+        Only used when `onchange` is not `"ignore"`,
         because that policy keeps the existing job anyway.
     optional
         When `True`, the step is only executed when needed by other steps.
@@ -144,7 +144,7 @@ def sbatch(
         parts.append(f"--rc={shlex.quote(rc)}")
     if onchange is not None:
         parts.append(f"--onchange={onchange}")
-    if complete is not None:
+    if complete is not None and onchange != "ignore":
         parts.append(f"--complete={shlex.quote(complete)}")
     return run(
         " ".join(parts),

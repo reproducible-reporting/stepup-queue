@@ -60,6 +60,11 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   To keep the existing jobs, build the workflow once with `STEPUP_QUEUE_ONCHANGE=ignore`.
   This variable only applies to steps that do not set `onchange` in `plan.py`.
   Steps with a job script `slurmjob.sh` are not affected.
+- `sbatch()` leaves `--complete` out of the command when `onchange="ignore"`,
+  because `sq-sbatch-and-wait` does not use it with that policy,
+  so that changing `complete` no longer makes the step run again.
+  A step with both arguments applies the `ignore` policy once after upgrading,
+  which keeps its existing job.
 - The console scripts call a function `main()` in their modules,
   as in StepUp Core and the other extension packages.
   The functions `sbatch()` in `stepup.queue.sbatch`, `cancel_jobs()` in `stepup.queue.cancel_jobs`

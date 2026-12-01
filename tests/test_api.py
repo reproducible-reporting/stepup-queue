@@ -49,6 +49,21 @@ def test_sbatch_options(run_calls: list[RunCall]):
     assert args.complete == "test -f out.txt && test -f done.txt"
 
 
+def test_sbatch_complete_ignored(run_calls: list[RunCall]):
+    api_mod.sbatch("job", onchange="ignore", complete="test -f out.txt")
+    assert run_calls[0].command == "sq-sbatch-and-wait --onchange=ignore"
+    args = parse_command(run_calls[0])
+    assert args.onchange == "ignore"
+    assert args.complete is None
+
+
+@pytest.mark.parametrize("complete", ["", "  "])
+def test_sbatch_empty_complete_ignored(run_calls: list[RunCall], complete: str):
+    with pytest.raises(StepUpError, match="`complete` must not be empty"):
+        api_mod.sbatch("job", onchange="ignore", complete=complete)
+    assert run_calls == []
+
+
 @pytest.mark.parametrize(("ext", "expected"), [("", ".sh"), (".sh", ".sh"), ("py", ".py")])
 def test_sbatch_normalize_ext(run_calls: list[RunCall], ext: str, expected: str):
     api_mod.sbatch("job", ext=ext)
