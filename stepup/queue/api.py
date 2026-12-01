@@ -10,8 +10,8 @@ from stepup.core.exceptions import StepUpError
 from stepup.core.path import StrPath, coerce_paths
 from stepup.core.stepinfo import StepInfo
 
+from .arguments import DEFAULT_EXT, check_complete, normalize_ext
 from .env_vars import ONCHANGE_POLICIES
-from .jobscript import DEFAULT_EXT, check_complete, normalize_ext
 
 __all__ = ("sbatch",)
 

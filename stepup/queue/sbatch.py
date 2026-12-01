@@ -17,8 +17,8 @@ from stepup.core.exceptions import ReportedError, StepUpError
 from stepup.core.extapi import console_script, record_subprocess, run_subprocess
 from stepup.core.path import Path, get_root
 
+from .arguments import DEFAULT_EXT, RESERVED_EXTS, check_complete, normalize_ext
 from .env_vars import ONCHANGE_POLICIES, read_env_var
-from .jobscript import DEFAULT_EXT, RESERVED_EXTS, check_complete, normalize_ext
 from .log import (
     InpDigestError,
     InterruptedSubmissionError,

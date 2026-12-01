@@ -1,6 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Toon Verstraelen <Toon.Verstraelen@UGent.be>
 # SPDX-License-Identifier: LGPL-3.0-or-later
-"""Checks of the arguments that describe the job script and its job."""
+"""Checks and defaults of arguments, shared by the API function and the console script.
+
+This module imports nothing beyond StepUp Core,
+so that a plan calling `sbatch()` does not load the code that submits and watches jobs.
+"""
 
 from stepup.core.exceptions import StepUpError
 
