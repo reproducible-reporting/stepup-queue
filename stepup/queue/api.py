@@ -87,6 +87,7 @@ def sbatch(
         Must be one of `"raise"`, `"resubmit"` or `"ignore"`.
         When `None`, `sq-sbatch-and-wait` uses `${STEPUP_QUEUE_ONCHANGE}`,
         or `"raise"` when the variable is not set.
+        Changing `STEPUP_QUEUE_ONCHANGE` does not cause the steps of `sbatch()` to run again.
     complete
         A shell command that tells whether the outputs of the job are complete,
         e.g. `"test -f result.txt"`.
