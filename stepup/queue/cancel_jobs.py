@@ -17,8 +17,8 @@ from .utils import DONE_STATES, search_jobs
 __all__ = ("main",)
 
 
-def main(argv: Sequence[str] | None = None):
-    """Iterate over all slurmjob.log files, read the SLURM job IDs, and cancel them."""
+def main(argv: Sequence[str] | None = None) -> None:
+    """Run the `sq-cancel-jobs` console script."""
     args = parse_args(argv)
     console = Console(highlight=False)
     if not args.commit:
@@ -62,7 +62,7 @@ def main(argv: Sequence[str] | None = None):
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
-    """Parse command-line arguments."""
+    """Parse and check the command-line arguments of `sq-cancel-jobs`."""
     parser = argparse.ArgumentParser(
         prog="sq-cancel-jobs",
         description="Cancel running jobs in the current StepUp workflow.",

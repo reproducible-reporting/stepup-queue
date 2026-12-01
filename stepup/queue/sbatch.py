@@ -588,8 +588,8 @@ def cancel_and_wait(job_id: int, cluster: str | None):
         rndsleep()
 
 
-def main(argv: Sequence[str] | None = None):
-    """Submit a job and wait for it to complete. When called a second time, just wait."""
+def main(argv: Sequence[str] | None = None) -> None:
+    """Run the `sq-sbatch-and-wait` console script."""
     args = parse_args(argv)
     if args.onchange is None:
         args.onchange = read_env_var("STEPUP_QUEUE_ONCHANGE", "raise")
@@ -617,7 +617,7 @@ def main(argv: Sequence[str] | None = None):
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
-    """Parse command-line arguments."""
+    """Parse and check the command-line arguments of `sq-sbatch-and-wait`."""
     parser = argparse.ArgumentParser(
         prog="sq-sbatch-and-wait",
         description="Submit the SLURM job script in the current directory, "

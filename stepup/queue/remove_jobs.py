@@ -33,8 +33,8 @@ FAILED_STATES = {
 }
 
 
-def main(argv: Sequence[str] | None = None):
-    """Iterate over all slurmjob.log files and remove their parent job directories."""
+def main(argv: Sequence[str] | None = None) -> None:
+    """Run the `sq-remove-jobs` console script."""
     args = parse_args(argv)
     console = Console(highlight=False)
     if not args.commit:
@@ -79,7 +79,7 @@ def read_last_status(path_log: str) -> str | None:
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
-    """Parse command-line arguments."""
+    """Parse and check the command-line arguments of `sq-remove-jobs`."""
     parser = argparse.ArgumentParser(
         prog="sq-remove-jobs",
         description="Remove directories of failed (and optionally all completed) jobs "
