@@ -92,6 +92,11 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
 
 ### Fixed
 
+- `sq-remove-jobs --all` only removes the directories of jobs that have ended,
+  as its description says.
+  Before, it also removed the directories of pending and running jobs,
+  without cancelling them, and of jobs whose `slurmjob.log` could not be read.
+  Cancel a job with `sq-cancel-jobs` before removing its directory.
 - The error of `sbatch()` for an invalid `ext` also lists `.ret` as a reserved extension,
   and the error for an invalid `onchange` lists the allowed policies.
 - `sq-sbatch-and-wait` rejects the same extensions as `sbatch()`,

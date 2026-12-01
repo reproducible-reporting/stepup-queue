@@ -82,7 +82,7 @@ def test_skip_not_failed(path_tmp: Path, monkeypatch, capsys):
 
 def test_all(path_tmp: Path, monkeypatch, capsys):
     setup_job(path_tmp / "job1", "COMPLETED")
-    setup_job(path_tmp / "job2", "RUNNING")
+    setup_job(path_tmp / "job2", "FAILED")
     monkeypatch.chdir(path_tmp)
     main(["--all"])
     assert (path_tmp / "job1").is_dir()
@@ -90,20 +90,34 @@ def test_all(path_tmp: Path, monkeypatch, capsys):
     lines = capsys.readouterr().out.splitlines()
     assert lines[-2:] == [
         "rm -rf job1  # state=COMPLETED",
-        "rm -rf job2  # state=RUNNING",
+        "rm -rf job2  # state=FAILED",
     ]
 
 
 def test_all_commit(path_tmp: Path, monkeypatch, capsys):
     setup_job(path_tmp / "job1", "COMPLETED")
-    setup_job(path_tmp / "job2", "RUNNING")
+    setup_job(path_tmp / "job2", "FAILED")
     monkeypatch.chdir(path_tmp)
     main(["-a", "-c"])
     assert not (path_tmp / "job1").exists()
     assert not (path_tmp / "job2").exists()
     assert capsys.readouterr().out == (
-        "rm -rf job1  # state=COMPLETED\nrm -rf job2  # state=RUNNING\n"
+        "rm -rf job1  # state=COMPLETED\nrm -rf job2  # state=FAILED\n"
     )
+
+
+def test_all_skip_not_ended(path_tmp: Path, monkeypatch, capsys):
+    setup_job(path_tmp / "job1", "COMPLETED")
+    setup_job(path_tmp / "job2", "RUNNING")
+    setup_job(path_tmp / "job3", "PENDING")
+    setup_job(path_tmp / "job4", None)
+    monkeypatch.chdir(path_tmp)
+    main(["--all", "--commit"])
+    assert not (path_tmp / "job1").exists()
+    assert (path_tmp / "job2").is_dir()
+    assert (path_tmp / "job3").is_dir()
+    assert (path_tmp / "job4").is_dir()
+    assert capsys.readouterr().out == "rm -rf job1  # state=COMPLETED\n"
 
 
 def test_paths_default_is_current_directory(path_tmp: Path, monkeypatch, capsys):
@@ -181,9 +195,10 @@ def test_unreadable_log_all(path_tmp: Path, monkeypatch, capsys):
         print("Some other file format", file=fh)
     monkeypatch.chdir(path_tmp)
     main(["--all", "--commit"])
-    lines = capsys.readouterr().out.splitlines()
-    assert lines[-1] == "rm -rf job1  # state=None"
-    assert not (path_tmp / "job1").exists()
+    out = capsys.readouterr().out
+    assert "# WARNING: Could not read job status from job1/slurmjob.log:" in out
+    assert "rm -rf" not in out
+    assert (path_tmp / "job1").is_dir()
 
 
 def test_no_status_yet(path_tmp: Path, monkeypatch, capsys):

@@ -221,6 +221,12 @@ This command will recursively look for all `slurmjob.log` files in the given pat
 (or the current directory if no paths are given),
 check the status of the corresponding jobs,
 and remove the directories of jobs that have ended but were not successful.
+With the `--all` option, the directories of successful jobs are removed as well.
+The directories of pending and running jobs are never removed,
+not even with the `--all` option,
+so cancel such jobs first with `sq-cancel-jobs` and wait until they have ended.
+A job whose `slurmjob.log` cannot be read is also left alone,
+and its directory can only be removed by hand.
 
 By default, this command will not perform any destructive actions
 and will only print the remove commands that would be executed.

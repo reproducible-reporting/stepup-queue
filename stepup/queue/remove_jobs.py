@@ -13,25 +13,12 @@ from stepup.core.extapi import console_script
 from stepup.core.path import Path
 
 from .log import read_log, read_status
-from .utils import search_jobs
+from .utils import DONE_STATES, search_jobs
 
 __all__ = ("main",)
 
 
-FAILED_STATES = {
-    "BOOT_FAIL",
-    "CANCELLED",
-    "DEADLINE",
-    "FAILED",
-    "NODE_FAIL",
-    "OUT_OF_MEMORY",
-    "PREEMPTED",
-    "TIMEOUT",
-    "LAUNCH_FAILED",
-    "RECONFIG_FAIL",
-    "REVOKED",
-    "STOPPED",
-}
+FAILED_STATES = DONE_STATES - {"COMPLETED"}
 
 
 @console_script("sq-remove-jobs")
@@ -50,7 +37,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         except ValueError as e:
             console.print(f"[red]# WARNING: Could not read job status from {path_log}: {e}[/]")
             status = None
-        if args.all or status in FAILED_STATES:
+        if status in (DONE_STATES if args.all else FAILED_STATES):
             jobs.append((path_log, status))
 
     path_cwd = Path.cwd().realpath()
@@ -84,8 +71,9 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     """Parse and check the command-line arguments of `sq-remove-jobs`."""
     parser = argparse.ArgumentParser(
         prog="sq-remove-jobs",
-        description="Remove directories of failed (and optionally all completed) jobs "
-        "in the current StepUp workflow.",
+        description="Remove the directories of failed jobs, or of all ended jobs with --all, "
+        "in the current StepUp workflow. "
+        "The directories of pending and running jobs are never removed.",
     )
     parser.add_argument(
         "paths",
@@ -107,7 +95,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--all",
         action="store_true",
         default=False,
-        help="Remove all jobs, not only failed jobs.",
+        help="Remove the directories of all jobs that have ended, not only those of failed jobs.",
     )
     return parser.parse_args(argv)
 
