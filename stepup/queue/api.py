@@ -87,8 +87,8 @@ def sbatch(
     onchange
         Policy when the inputs of a previously submitted job have changed.
         Must be one of `"raise"`, `"resubmit"` or `"ignore"`.
-        When not given, the environment variable `STEPUP_QUEUE_ONCHANGE` is used,
-        with `"raise"` as default.
+        When `None`, `sq-sbatch-and-wait` uses `${STEPUP_QUEUE_ONCHANGE}`,
+        or `"raise"` when the variable is not set.
     complete
         A shell command that tells whether the outputs of the job are complete,
         e.g. `"test -f result.txt"`.

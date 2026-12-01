@@ -711,7 +711,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--onchange",
         choices=ONCHANGE_POLICIES,
         help="The policy when the inputs of a previously submitted job have changed. "
-        "The default is ${STEPUP_QUEUE_ONCHANGE} or raise if the variable is unset.",
+        "The default is ${STEPUP_QUEUE_ONCHANGE}, or raise when the variable is not set.",
     )
     parser.add_argument(
         "--complete",
