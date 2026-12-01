@@ -704,6 +704,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--ext",
         default=DEFAULT_EXT,
         help="The extension of the job script, whose name is slurmjob followed by EXT. "
+        "A missing leading dot is added, and an empty value stands for the default. "
         f"The default is {DEFAULT_EXT}, and {', '.join(RESERVED_EXTS)} are not allowed.",
     )
     parser.add_argument(
