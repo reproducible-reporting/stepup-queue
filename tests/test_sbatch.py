@@ -969,6 +969,14 @@ def test_main_invalid_ext(fake_submit: list[tuple], capsys, ext: str):
     assert fake_submit == []
 
 
+@pytest.mark.parametrize("complete", ["", "  "])
+def test_main_empty_complete(fake_submit: list[tuple], capsys, complete: str):
+    with pytest.raises(SystemExit):
+        sbatch_mod.main([f"--complete={complete}"])
+    assert "argument --complete: The complete command must not be empty" in capsys.readouterr().err
+    assert fake_submit == []
+
+
 def test_main_onchange_ignore(fake_submit: list[tuple]):
     sbatch_mod.main(["--onchange=ignore"])
     assert fake_submit == [(".sh", None, False)]

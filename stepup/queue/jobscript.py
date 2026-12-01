@@ -1,11 +1,14 @@
 # SPDX-FileCopyrightText: 2026 Toon Verstraelen <Toon.Verstraelen@UGent.be>
 # SPDX-License-Identifier: LGPL-3.0-or-later
-"""The name of the job script in the working directory of a job."""
+"""Checks of the arguments that describe the job script and its job."""
 
 from stepup.core.exceptions import StepUpError
 
-__all__ = ("RESERVED_EXTS", "normalize_ext")
+__all__ = ("DEFAULT_EXT", "RESERVED_EXTS", "check_complete", "normalize_ext")
 
+
+DEFAULT_EXT = ".sh"
+"""The default extension of the job script."""
 
 RESERVED_EXTS = (".log", ".out", ".err", ".ret")
 """The extensions of the files that StepUp Queue and SLURM write next to the job script."""
@@ -31,7 +34,7 @@ def normalize_ext(ext: str) -> str:
         When the extension is one of `RESERVED_EXTS`, in any case.
     """
     if ext == "":
-        ext = ".sh"
+        ext = DEFAULT_EXT
     elif not ext.startswith("."):
         ext = f".{ext}"
     if ext.lower() in RESERVED_EXTS:
@@ -39,3 +42,28 @@ def normalize_ext(ext: str) -> str:
             f"Invalid extension {ext!r}. Must not be one of: {', '.join(RESERVED_EXTS)}."
         )
     return ext
+
+
+def check_complete(complete: str) -> str:
+    """Check the command that tells whether the outputs of a job are complete.
+
+    An empty command is rejected because it succeeds, so it would always keep the job.
+
+    Parameters
+    ----------
+    complete
+        The shell command.
+
+    Returns
+    -------
+    complete
+        The command, unchanged.
+
+    Raises
+    ------
+    StepUpError
+        When the command is empty or only whitespace.
+    """
+    if complete.strip() == "":
+        raise StepUpError("The complete command must not be empty.")
+    return complete

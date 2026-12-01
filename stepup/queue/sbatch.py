@@ -18,7 +18,7 @@ from stepup.core.extapi import record_subprocess, run_subprocess
 from stepup.core.path import Path, get_root
 
 from .env_vars import ONCHANGE_POLICIES, read_env_var
-from .jobscript import RESERVED_EXTS, normalize_ext
+from .jobscript import DEFAULT_EXT, RESERVED_EXTS, check_complete, normalize_ext
 from .log import (
     InpDigestError,
     InterruptedSubmissionError,
@@ -626,9 +626,9 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--ext",
         type=parse_ext_option,
-        default=".sh",
+        default=DEFAULT_EXT,
         help="The extension of the job script, whose name is slurmjob followed by EXT. "
-        f"The default is .sh, and {', '.join(RESERVED_EXTS)} are not allowed.",
+        f"The default is {DEFAULT_EXT}, and {', '.join(RESERVED_EXTS)} are not allowed.",
     )
     parser.add_argument(
         "--rc",
@@ -644,6 +644,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--complete",
+        type=parse_complete_option,
         metavar="COMMAND",
         help="A shell command whose zero exit code means that the outputs of the job "
         "are complete, so that the job is kept when its inputs have changed. "
@@ -656,6 +657,14 @@ def parse_ext_option(value: str) -> str:
     """Check the value of the `--ext` option and add a leading dot if needed."""
     try:
         return normalize_ext(value)
+    except StepUpError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
+
+
+def parse_complete_option(value: str) -> str:
+    """Check the value of the `--complete` option."""
+    try:
+        return check_complete(value)
     except StepUpError as exc:
         raise argparse.ArgumentTypeError(str(exc)) from exc
 

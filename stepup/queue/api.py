@@ -11,7 +11,7 @@ from stepup.core.path import StrPath, coerce_paths
 from stepup.core.stepinfo import StepInfo
 
 from .env_vars import ONCHANGE_POLICIES
-from .jobscript import normalize_ext
+from .jobscript import DEFAULT_EXT, check_complete, normalize_ext
 
 __all__ = ("sbatch",)
 
@@ -23,7 +23,7 @@ def sbatch(
     env: str | Iterable[str] = (),
     out: StrPath | Iterable[StrPath] = (),
     vol: StrPath | Iterable[StrPath] = (),
-    ext: str = ".sh",
+    ext: str = DEFAULT_EXT,
     rc: str | None = None,
     onchange: str | None = None,
     complete: str | None = None,
@@ -73,7 +73,8 @@ def sbatch(
     ext
         The filename extension of the jobscript.
         The full name is `f"slurmjob{ext}"`.
-        A missing leading dot is added, and an empty string stands for `.sh`.
+        The default is `.sh`, which an empty string also stands for.
+        A missing leading dot is added.
         Extensions `.log`, `.out`, `.err` and `.ret` are not allowed.
     rc
         A resource configuration to be executed before calling sbatch.
@@ -129,12 +130,12 @@ def sbatch(
         raise StepUpError(
             f"Invalid onchange policy {onchange!r}. Must be one of: {', '.join(ONCHANGE_POLICIES)}."
         )
-    if complete is not None and complete.strip() == "":
-        raise StepUpError("The complete command must not be empty.")
+    if complete is not None:
+        check_complete(complete)
     # The options are written in a fixed order, and only when they differ from the default,
     # because the command is part of the input digest that `slurmjob.log` records.
     parts = ["sq-sbatch-and-wait"]
-    if ext != ".sh":
+    if ext != DEFAULT_EXT:
         parts.append(f"--ext={shlex.quote(ext)}")
     if rc is not None:
         parts.append(f"--rc={shlex.quote(rc)}")
