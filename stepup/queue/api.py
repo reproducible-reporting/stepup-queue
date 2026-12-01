@@ -45,9 +45,9 @@ def sbatch(
     and it is strongly recommended to use meaningful directory names.
     Within the directory, try to use as much as possible exactly the same file names for all jobs.
 
-    When the step is executed, it will submit the job or skip this if it was done before.
-    If submitted, the step will wait until the job is finished.
-    If already finished, the step will essentially be a no-op.
+    When the step runs, it submits the job unless this was done before,
+    and then waits until the job has finished.
+    When the job has already finished, the step is essentially a no-op.
 
     Parameters
     ----------
@@ -77,13 +77,11 @@ def sbatch(
         A missing leading dot is added.
         Extensions `.log`, `.out`, `.err` and `.ret` are not allowed.
     rc
-        A resource configuration to be executed before calling sbatch.
-        This will be executed in the same shell, right before the sbatch command.
-        For example, you can run `module swap cluster/something`
-        or prepare other resources.
-        If multiple instructions are needed, put them in a file, e.g. `rc.sh`
-        and pass it here as `source rc.sh`.
-        In this case, you usually also want to include `rc.sh` in the `inp` list.
+        A resource configuration that runs in the same shell, right before the `sbatch` command.
+        For example, it can run `module swap cluster/something` or prepare other resources.
+        When multiple instructions are needed, put them in a file, e.g. `rc.sh`,
+        and pass `source rc.sh` here.
+        That file then usually belongs in the `inp` list too.
     onchange
         Policy when the inputs of a previously submitted job have changed.
         Must be one of `"raise"`, `"resubmit"` or `"ignore"`.
