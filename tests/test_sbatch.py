@@ -10,7 +10,7 @@ import pytest
 
 pytest.importorskip("fcntl", reason="sq-sbatch-and-wait needs a POSIX system.")
 
-from stepup.core.exceptions import ReportedError
+from stepup.core.exceptions import ProgramNotFoundError, ReportedError
 from stepup.core.path import Path
 from stepup.queue import sbatch as sbatch_mod
 from stepup.queue.log import (
@@ -172,6 +172,11 @@ def test_cached_run_keeps_cache_on_failure(path_tmp: Path):
     path_out = path_tmp / "out.txt"
     cached_run("echo hello", path_out, 0, False)
     assert cached_run("false", path_out, 0, False)[1] == "hello\n"
+
+
+def test_cached_run_program_not_found(path_tmp: Path):
+    with pytest.raises(ProgramNotFoundError, match=r"^Cannot start stepup-no-such-program: "):
+        cached_run("stepup-no-such-program -X", path_tmp / "out.txt", 10, False)
 
 
 def test_cached_run_records_only_the_first_call(path_tmp: Path, monkeypatch):
@@ -834,6 +839,16 @@ def test_submit_once_and_wait_removes_log_of_rejected_script(
     write_job_script(path_tmp, "echo hello\n")
     monkeypatch.chdir(path_tmp)
     with pytest.raises(JobScriptError, match="shebang"):
+        submit_once_and_wait(".sh")
+    assert not (path_tmp / "slurmjob.log").exists()
+
+
+def test_submit_once_and_wait_sbatch_not_found(path_tmp: Path, monkeypatch, inp_digest):
+    # A `PATH` without `sbatch` also keeps a real scheduler out of reach of the test.
+    write_job_script(path_tmp)
+    monkeypatch.chdir(path_tmp)
+    monkeypatch.setenv("PATH", str(path_tmp / "empty"))
+    with pytest.raises(ProgramNotFoundError, match=r"^Cannot start sbatch: "):
         submit_once_and_wait(".sh")
     assert not (path_tmp / "slurmjob.log").exists()
 

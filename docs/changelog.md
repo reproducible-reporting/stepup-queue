@@ -76,7 +76,8 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   Examples are an invalid environment variable, a job script that StepUp Queue cannot submit,
   a log file that cannot be used, changed inputs with `onchange="raise"`,
   an `sbatch` command that keeps failing, a job that does not complete successfully,
-  `sq-sbatch-and-wait` run outside a step, and a failing `scancel` in `sq-cancel-jobs`.
+  `sq-sbatch-and-wait` run outside a step, a failing `scancel` in `sq-cancel-jobs`,
+  and a SLURM command that is not installed, such as `sbatch`, `sacct` or `scancel`.
   Before, `sq-sbatch-and-wait` ended with a traceback in these cases,
   and `sq-cancel-jobs` printed its message on standard output.
   With `STEPUP_DEBUG=1`, the traceback is shown instead.

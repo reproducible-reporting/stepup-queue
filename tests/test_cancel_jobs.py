@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 """Unit tests for stepup.queue.cancel_jobs."""
 
+import errno
 import subprocess
 
 import pytest
@@ -255,3 +256,17 @@ def test_scancel_failure(path_tmp: Path, monkeypatch, capsys):
     assert err.endswith(
         "sq-cancel-jobs: error: Some jobs could not be cancelled. See messages above.\n"
     )
+
+
+def test_scancel_not_found(path_tmp: Path, monkeypatch, capsys):
+    def fake_run(command_args, **kwargs):
+        raise FileNotFoundError(errno.ENOENT, "No such file or directory", command_args[0])
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    setup_job(path_tmp / "job1", 1)
+    monkeypatch.chdir(path_tmp)
+    with pytest.raises(SystemExit) as exc_info:
+        main(["--commit"])
+    assert exc_info.value.code == 1
+    err = capsys.readouterr().err
+    assert err == "sq-cancel-jobs: error: Cannot start scancel: No such file or directory.\n"

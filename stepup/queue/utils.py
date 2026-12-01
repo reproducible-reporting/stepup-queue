@@ -2,16 +2,20 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 """Utility functions for the StepUp queue module."""
 
+import subprocess
 from itertools import chain
+from typing import Any
 
 from rich.console import Console
 
+from stepup.core.exceptions import ProgramNotFoundError
 from stepup.core.path import Path
 
 __all__ = (
     "DONE_STATES",
     "KNOWN_JOB_STATES",
     "parse_sbatch",
+    "run_program",
     "search_jobs",
 )
 
@@ -117,3 +121,35 @@ def parse_sbatch(stdout: str) -> tuple[int, str | None]:
     if len(words) == 2:
         return int(words[0]), words[1]
     raise ValueError(f"Cannot parse sbatch output: {stdout}")
+
+
+def run_program(args: list[str], *, check: bool, **kwargs: Any) -> subprocess.CompletedProcess:
+    """Run a program with `subprocess.run()`, and report a program that is not found.
+
+    Parameters
+    ----------
+    args
+        The program, followed by its arguments.
+    check
+        When `True`, a non-zero exit code raises a `subprocess.CalledProcessError`.
+    kwargs
+        Further keyword arguments of `subprocess.run()`.
+
+    Returns
+    -------
+    completed
+        The result of `subprocess.run()`.
+
+    Raises
+    ------
+    ProgramNotFoundError
+        When the program is not found.
+        Other errors of `subprocess.run()` are raised unchanged,
+        e.g. the `FileNotFoundError` for a working directory that does not exist.
+    """
+    try:
+        return subprocess.run(args, check=check, **kwargs)
+    except FileNotFoundError as exc:
+        if exc.filename != args[0]:
+            raise
+        raise ProgramNotFoundError(args[0], exc.errno, exc.strerror, exc.filename) from exc

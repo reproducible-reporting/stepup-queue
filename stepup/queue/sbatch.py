@@ -7,7 +7,6 @@ import os
 import random
 import re
 import shlex
-import subprocess
 import sys
 import time
 from collections.abc import Sequence
@@ -31,7 +30,7 @@ from .log import (
     read_status,
     update_log_inp_digest,
 )
-from .utils import DONE_STATES, KNOWN_JOB_STATES, parse_sbatch
+from .utils import DONE_STATES, KNOWN_JOB_STATES, parse_sbatch, run_program
 
 try:
     import fcntl
@@ -490,6 +489,11 @@ def cached_run(
     called
         `True` if the command was executed, `False` if the output was read from the cache.
 
+    Raises
+    ------
+    ProgramNotFoundError
+        When the program of the command is not found.
+
     Notes
     -----
     The cached output is updated only if the command has a zero exit code.
@@ -511,7 +515,7 @@ def cached_run(
         cache_time, returncode = parse_cache_header(header)
         if cache_time is None or time.time() > cache_time + cache_timeout:
             stdout = fh.read() if cache_time is not None else ""
-            cp = subprocess.run(
+            cp = run_program(
                 shlex.split(command), capture_output=True, text=True, encoding="utf-8", check=False
             )
             if first:

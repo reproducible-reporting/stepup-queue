@@ -3,7 +3,6 @@
 """Cancel jobs that have been submitted to SLURM."""
 
 import argparse
-import subprocess
 import sys
 from collections.abc import Sequence
 
@@ -14,7 +13,7 @@ from stepup.core.extapi import console_script
 from stepup.core.path import Path
 
 from .log import read_jobid_cluster_status
-from .utils import DONE_STATES, search_jobs
+from .utils import DONE_STATES, run_program, search_jobs
 
 __all__ = ("main",)
 
@@ -52,9 +51,8 @@ def main(argv: Sequence[str] | None = None) -> None:
                     command_args.extend(["-M", cluster])
                 command_args.extend(str(job_id) for job_id, _, _ in batch)
 
-                # Using subprocess.run for better control and error handling
                 print_cancel_command(console, [job_id for job_id, _, _ in batch], cluster, None)
-                result = subprocess.run(command_args, check=False)
+                result = run_program(command_args, check=False)
                 all_good &= result.returncode == 0
         else:
             for job_id, path_log, status in cluster_jobs:
