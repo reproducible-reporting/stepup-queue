@@ -133,17 +133,17 @@ def sbatch(
         raise StepUpError("The complete command must not be empty.")
     # The options are written in a fixed order, and only when they differ from the default,
     # because the command is part of the input digest that `slurmjob.log` records.
-    cmd = "sq-sbatch-and-wait"
+    parts = ["sq-sbatch-and-wait"]
     if ext != ".sh":
-        cmd += f" --ext={shlex.quote(ext)}"
+        parts.append(f"--ext={shlex.quote(ext)}")
     if rc is not None:
-        cmd += f" --rc={shlex.quote(rc)}"
+        parts.append(f"--rc={shlex.quote(rc)}")
     if onchange is not None:
-        cmd += f" --onchange={onchange}"
+        parts.append(f"--onchange={onchange}")
     if complete is not None:
-        cmd += f" --complete={shlex.quote(complete)}"
+        parts.append(f"--complete={shlex.quote(complete)}")
     return run(
-        cmd,
+        " ".join(parts),
         inp=[f"slurmjob{ext}", *coerce_paths(inp)],
         env=env,
         out=["slurmjob.out", "slurmjob.err", "slurmjob.ret", *coerce_paths(out)],
