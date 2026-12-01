@@ -122,6 +122,13 @@ def sbatch(
         When `ext` is `.log`, `.out`, `.err` or `.ret`,
         when `onchange` is not one of the policies above,
         or when `complete` is empty or only whitespace.
+
+    Notes
+    -----
+    Environment variables in all path arguments are substituted immediately,
+    and the variables referenced are added to the calling step's `env_deps` list with `amend()`.
+    These substitutions are based on the state of `os.environ` in the calling script,
+    at the time this function is called, not when the step is executed.
     """
     ext = normalize_ext(ext)
     if onchange is not None and onchange not in ONCHANGE_POLICIES:
