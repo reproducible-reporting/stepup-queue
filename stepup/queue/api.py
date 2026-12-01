@@ -41,9 +41,9 @@ def sbatch(
     - `slurmjob.err` is the job's error file (written by SLURM).
     - `slurmjob.ret` is the job's return code (written by a wrapper script).
 
-    Hence, you can only have one job script per working directory,
-    and it is strongly recommended to use meaningful directory names.
-    Within the directory, try to use as much as possible exactly the same file names for all jobs.
+    Hence, there can be only one job script per working directory,
+    and meaningful directory names are strongly recommended.
+    Within the directory, it is best to use the same file names for all jobs, as far as possible.
 
     When the step runs, it submits the job unless this was done before,
     and then waits until the job has finished.

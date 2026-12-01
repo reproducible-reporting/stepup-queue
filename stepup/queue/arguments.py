@@ -27,7 +27,7 @@ def normalize_ext(ext: str, name: str) -> str:
         The extension, with or without a leading dot.
         An empty string stands for `.sh`.
     name
-        The name of the argument, used in the error message.
+        The name of the argument or the option, used in the error message.
 
     Returns
     -------
@@ -59,7 +59,7 @@ def check_complete(complete: str | None, name: str):
     complete
         The shell command, or `None` when there is none.
     name
-        The name of the argument, used in the error message.
+        The name of the argument or the option, used in the error message.
 
     Raises
     ------
