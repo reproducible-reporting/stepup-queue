@@ -142,20 +142,13 @@ packages = ["stepup.queue"]
 version_scheme = "post-release"
 local_scheme = "no-local-version"
 
-[tool.pymarkdown]
-# Report unknown or mistyped settings instead of silently ignoring them.
-mode.strict-config = true
-# The documentation pages carry YAML front matter,
-# which pymarkdown parses as a setext heading unless this extension is on.
-extensions.front-matter.enabled = true
-# The documentation indents nested lists by four spaces, matching Python-Markdown and Zensical.
-plugins.md007.indent = 4
-plugins.md013.line_length = 100
-plugins.md013.heading_line_length = 100
-plugins.md013.code_block_line_length = 100
-# The changelog repeats headings such as "Fixed" under every release,
-# which is fine as long as they do not repeat under the same release.
-plugins.md024.siblings_only = true
-# Rule md041 (first-line-heading) counts the SPDX header in an HTML comment
-# as content preceding the first heading.
-plugins.md041.enabled = false
+[tool.rumdl]
+# Python-Markdown, and therefore Zensical, only nests a block in a list item
+# when it is indented four spaces, which the MkDocs flavor checks.
+flavor = "mkdocs"
+line-length = 100
+
+[tool.rumdl.MD025]
+# Zensical sets the HTML title of a page from the `title` in its front matter,
+# and only shows that title as a heading when the page has no level 1 heading of its own.
+front-matter-title = ""
