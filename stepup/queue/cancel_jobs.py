@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2025 Toon Verstraelen <Toon.Verstraelen@UGent.be>
 # SPDX-License-Identifier: LGPL-3.0-or-later
-"""Cancel jobs that have been submitted to SLURM."""
+"""Cancel running jobs in the current StepUp workflow."""
 
 import argparse
 import sys

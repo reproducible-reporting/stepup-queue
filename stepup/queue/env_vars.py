@@ -37,10 +37,10 @@ def onchange_policy(value: str) -> str:
     Raises
     ------
     StepUpError
-        If the name is not that of a policy.
+        When the name is not that of a policy.
     """
     if value not in ONCHANGE_POLICIES:
-        raise StepUpError(f"must be one of {', '.join(ONCHANGE_POLICIES)}, got {value!r}")
+        raise StepUpError(f"must be one of {', '.join(ONCHANGE_POLICIES)}: {value!r}")
     return value
 
 

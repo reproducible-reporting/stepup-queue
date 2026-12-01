@@ -68,5 +68,5 @@ def test_stepup_config_invalid(path_tmp: Path):
     assert cp.returncode != 0
     assert (
         '#   STEPUP_QUEUE_ONCHANGE = "whatever"  '
-        "<-- ERROR: must be one of raise, resubmit, ignore, got 'whatever'\n"
+        "<-- ERROR: must be one of raise, resubmit, ignore: 'whatever'\n"
     ) in cp.stdout

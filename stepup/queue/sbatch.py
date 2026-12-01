@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2025 Toon Verstraelen <Toon.Verstraelen@UGent.be>
 # SPDX-License-Identifier: LGPL-3.0-or-later
-"""An sbatch wrapper to submit only on the first call, and to wait until a job has finished."""
+"""Submit a SLURM job script only once, and wait until the job has finished."""
 
 import argparse
 import os

@@ -55,7 +55,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                 "a parent of the current directory.[/]"
             )
             continue
-        command = f"[cyan]rm -rf[/] {path_job}  [bright_black]# state={status}[/]"
+        command = f"[cyan]rm -rf[/] {path_job}  [bright_black]# {status}[/]"
         console.print(command)
         if args.commit:
             shutil.rmtree(path_job)

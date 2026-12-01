@@ -45,7 +45,7 @@ def test_dry_run(path_tmp: Path, monkeypatch, capsys):
     assert capsys.readouterr().out == (
         "# Note: No job directories are actually removed.\n"
         "# Use the --commit option to execute the removals.\n"
-        "rm -rf job1  # state=FAILED\n"
+        "rm -rf job1  # FAILED\n"
     )
 
 
@@ -54,7 +54,7 @@ def test_commit(path_tmp: Path, monkeypatch, capsys):
     monkeypatch.chdir(path_tmp)
     main(["--commit", "job1"])
     assert not (path_tmp / "job1").exists()
-    assert capsys.readouterr().out == "rm -rf job1  # state=FAILED\n"
+    assert capsys.readouterr().out == "rm -rf job1  # FAILED\n"
 
 
 @pytest.mark.parametrize("status", ["CANCELLED", "TIMEOUT", "OUT_OF_MEMORY", "NODE_FAIL"])
@@ -63,7 +63,7 @@ def test_commit_failed_states(path_tmp: Path, monkeypatch, capsys, status: str):
     monkeypatch.chdir(path_tmp)
     main(["-c", "job1"])
     assert not (path_tmp / "job1").exists()
-    assert capsys.readouterr().out == f"rm -rf job1  # state={status}\n"
+    assert capsys.readouterr().out == f"rm -rf job1  # {status}\n"
 
 
 def test_skip_not_failed(path_tmp: Path, monkeypatch, capsys):
@@ -77,7 +77,7 @@ def test_skip_not_failed(path_tmp: Path, monkeypatch, capsys):
     assert (path_tmp / "job2").is_dir()
     assert (path_tmp / "job3").is_dir()
     assert not (path_tmp / "job4").exists()
-    assert capsys.readouterr().out == "rm -rf job4  # state=FAILED\n"
+    assert capsys.readouterr().out == "rm -rf job4  # FAILED\n"
 
 
 def test_all(path_tmp: Path, monkeypatch, capsys):
@@ -89,8 +89,8 @@ def test_all(path_tmp: Path, monkeypatch, capsys):
     assert (path_tmp / "job2").is_dir()
     lines = capsys.readouterr().out.splitlines()
     assert lines[-2:] == [
-        "rm -rf job1  # state=COMPLETED",
-        "rm -rf job2  # state=FAILED",
+        "rm -rf job1  # COMPLETED",
+        "rm -rf job2  # FAILED",
     ]
 
 
@@ -101,9 +101,7 @@ def test_all_commit(path_tmp: Path, monkeypatch, capsys):
     main(["-a", "-c"])
     assert not (path_tmp / "job1").exists()
     assert not (path_tmp / "job2").exists()
-    assert capsys.readouterr().out == (
-        "rm -rf job1  # state=COMPLETED\nrm -rf job2  # state=FAILED\n"
-    )
+    assert capsys.readouterr().out == ("rm -rf job1  # COMPLETED\nrm -rf job2  # FAILED\n")
 
 
 def test_all_skip_not_ended(path_tmp: Path, monkeypatch, capsys):
@@ -117,7 +115,7 @@ def test_all_skip_not_ended(path_tmp: Path, monkeypatch, capsys):
     assert (path_tmp / "job2").is_dir()
     assert (path_tmp / "job3").is_dir()
     assert (path_tmp / "job4").is_dir()
-    assert capsys.readouterr().out == "rm -rf job1  # state=COMPLETED\n"
+    assert capsys.readouterr().out == "rm -rf job1  # COMPLETED\n"
 
 
 def test_paths_default_is_current_directory(path_tmp: Path, monkeypatch, capsys):
@@ -129,8 +127,8 @@ def test_paths_default_is_current_directory(path_tmp: Path, monkeypatch, capsys)
     assert not (path_tmp / "sub" / "job2").exists()
     lines = capsys.readouterr().out.splitlines()
     assert lines[-2:] == [
-        "rm -rf job1  # state=FAILED",
-        "rm -rf sub/job2  # state=FAILED",
+        "rm -rf job1  # FAILED",
+        "rm -rf sub/job2  # FAILED",
     ]
 
 
@@ -161,7 +159,7 @@ def test_paths_job_directory_itself(path_tmp: Path, monkeypatch, capsys):
     monkeypatch.chdir(path_tmp)
     main(["--commit", "job1/"])
     assert not (path_tmp / "job1").exists()
-    assert capsys.readouterr().out == "rm -rf job1  # state=FAILED\n"
+    assert capsys.readouterr().out == "rm -rf job1  # FAILED\n"
 
 
 def test_paths_missing_and_not_a_directory(path_tmp: Path, monkeypatch, capsys):
@@ -262,7 +260,7 @@ def test_refuse_parent_directory_commit(path_tmp: Path, monkeypatch, capsys):
     assert (path_tmp / "slurmjob.log").is_file()
     assert not (path_tmp / "job1").exists()
     assert capsys.readouterr().out == (
-        "rm -rf ../job1  # state=FAILED\n"
+        "rm -rf ../job1  # FAILED\n"
         "# WARNING: Refusing to remove .., a parent of the current directory.\n"
     )
 

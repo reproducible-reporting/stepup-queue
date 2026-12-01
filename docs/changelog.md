@@ -91,6 +91,8 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
   and `InterruptedSubmissionError`, and a subclass of `ValueError` and of `ReportedError`.
   The functions of `stepup.queue.log` raise it for every log file they cannot use,
   also for an invalid timestamp or job ID, which raised a plain `ValueError` before.
+- `sq-remove-jobs` ends each line of its output with `# STATUS` instead of `# state=STATUS`,
+  like `sq-cancel-jobs`.
 
 ### Fixed
 
