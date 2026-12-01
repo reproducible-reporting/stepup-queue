@@ -41,6 +41,9 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
     - `STEPUP_SBATCH_RETRY_NUM` → `STEPUP_QUEUE_RETRY_NUM`
     - `STEPUP_SBATCH_UNLISTED_TIMEOUT` → `STEPUP_QUEUE_UNLISTED_TIMEOUT`
     - `STEPUP_SACCT_START_TIME` → `STEPUP_QUEUE_SACCT_START_TIME`
+- `sbatch()` raises a `StepUpError` for an invalid `ext`, `onchange` or `complete`,
+  instead of a `ValueError`.
+  `StepUpError` is a subclass of `ValueError`.
 
 ### Fixed
 

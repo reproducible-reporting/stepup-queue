@@ -6,6 +6,7 @@ import shlex
 
 import pytest
 
+from stepup.core.exceptions import StepUpError
 from stepup.core.pytest import RunCall, record_run
 from stepup.queue import api as api_mod
 
@@ -38,12 +39,21 @@ def test_sbatch_options(run_calls: list[RunCall]):
     ]
 
 
+@pytest.mark.parametrize("ext", [".log", "out", ".err", ".ret"])
+def test_sbatch_invalid_ext(run_calls: list[RunCall], ext: str):
+    with pytest.raises(StepUpError, match="Invalid extension"):
+        api_mod.sbatch("job", ext=ext)
+    assert run_calls == []
+
+
 def test_sbatch_invalid_onchange(run_calls: list[RunCall]):
-    with pytest.raises(ValueError, match="Invalid onchange policy"):
+    with pytest.raises(StepUpError, match="Invalid onchange policy"):
         api_mod.sbatch("job", onchange="whatever")
+    assert run_calls == []
 
 
 @pytest.mark.parametrize("complete", ["", "  "])
 def test_sbatch_empty_complete(run_calls: list[RunCall], complete: str):
-    with pytest.raises(ValueError, match="must not be empty"):
+    with pytest.raises(StepUpError, match="must not be empty"):
         api_mod.sbatch("job", complete=complete)
+    assert run_calls == []

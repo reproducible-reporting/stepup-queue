@@ -6,6 +6,7 @@ import shlex
 from collections.abc import Collection
 
 from stepup.core.api import run
+from stepup.core.exceptions import StepUpError
 from stepup.core.path import StrPath, coerce_paths
 from stepup.core.stepinfo import StepInfo
 
@@ -89,13 +90,20 @@ def sbatch(
     -------
     step_info
         The `StepInfo` of the `sq-sbatch-and-wait` step, as returned by `run()` in StepUp Core.
+
+    Raises
+    ------
+    StepUpError
+        When `ext` is `.log`, `.out`, `.err` or `.ret`,
+        when `onchange` is not one of the policies above,
+        or when `complete` is empty or only whitespace.
     """
     if ext == "":
         ext = ".sh"
     elif ext[0] != ".":
         ext = f".{ext}"
     if ext in [".log", ".out", ".err", ".ret"]:
-        raise ValueError(f"Invalid extension {ext}. The extension must not be .log, .out or .err.")
+        raise StepUpError(f"Invalid extension {ext}. The extension must not be .log, .out or .err.")
     cmd = "sq-sbatch-and-wait"
     if ext != ".sh":
         cmd += f" {ext}"
@@ -103,11 +111,11 @@ def sbatch(
         cmd += f" --rc={shlex.quote(rc)}"
     if onchange is not None:
         if onchange not in ONCHANGE_POLICIES:
-            raise ValueError(f"Invalid onchange policy {onchange}.")
+            raise StepUpError(f"Invalid onchange policy {onchange}.")
         cmd += f" --onchange={onchange}"
     if complete is not None:
         if complete.strip() == "":
-            raise ValueError("The complete command must not be empty.")
+            raise StepUpError("The complete command must not be empty.")
         cmd += f" --complete={shlex.quote(complete)}"
     return run(
         cmd,
