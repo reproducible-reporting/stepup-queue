@@ -1,6 +1,6 @@
 ---
 description: >-
-  Set up a StepUp Queue development environment with uv, direnv and pre-commit,
+  Set up a StepUp Queue development environment with uv, direnv and prek,
   and find out how to run the tests, build the documentation and make a release.
 ---
 
@@ -28,8 +28,11 @@ using the following commands:
 git clone git@github.com:reproducible-reporting/stepup-queue.git
 cd stepup-queue
 uv sync --extra dev
-pre-commit install
+uv run prek install
 ```
+
+`prek install` registers the hooks of `.pre-commit-config.yaml` as a Git pre-commit hook.
+Run all hooks on the whole repository with `prek run --all-files`.
 
 Put the following lines in `.envrc`:
 

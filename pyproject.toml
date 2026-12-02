@@ -75,6 +75,7 @@ tests = [
 dev = [
     "stepup-queue[tests]",
     "mkdocstrings-python",
+    "prek",
     "reuse",
     "snipwise<2.0a0",
     "zensical",
