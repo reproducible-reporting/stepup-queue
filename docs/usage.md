@@ -39,7 +39,7 @@ There are some constraints to keep in mind:
   These will be specified by the `sbatch()` function
   as `slurmjob.out` and `slurmjob.err`, respectively.
 - Array jobs are not supported.
-  Presence of the `--array` option in the `sbatch` command will raise an exception.
+  A job script with an `#SBATCH --array` or `#SBATCH -a` directive is rejected.
 
 When the workflow is executed, the `sbatch` step will submit the job to the queue.
 It will then wait for the job to complete, just like `sbatch --wait`.
@@ -235,7 +235,7 @@ You can pass the `--commit` option to actually remove the directories.
 The current directory and its parents are never removed,
 not even with the `--commit` option.
 
-## Useful Settings when Developing Workflows
+## Useful Settings When Developing Workflows
 
 When developing and testing workflows that use `sbatch()`,
 it can be useful to configure StepUp to be less rigorous about reproducibility and file cleaning.
@@ -256,7 +256,7 @@ together with an error for each value that StepUp Queue cannot use.
 
 These settings are not recommended for production workflows.
 
-## Hints for writing Job Scripts
+## Hints for Writing Job Scripts
 
 When writing job scripts for any type of workflow (not only StepUp),
 and the cluster is using a distributed file system (like IBM Spectrum Scale or Lustre),
@@ -294,7 +294,7 @@ Further down in the job script, this function can be used as follows:
 wait_for_file "input.dat" || exit 1
 ```
 
-## Technical Details of StepUp Queue's interaction with SLURM
+## Technical Details of StepUp Queue's Interaction with SLURM
 
 The timestamps in the `slurmjob.log` are inherently inaccurate (order one minute)
 due to the caching mechanism of SLURM.

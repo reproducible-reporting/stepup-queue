@@ -231,7 +231,8 @@ def submit_once_and_wait(
     # See https://bugs.schedmd.com/show_bug.cgi?id=14638
     # The maximum sleep time between two calls in `sbatch --wait` is 32 seconds.
     # See https://github.com/SchedMD/slurm/blob/master/src/sbatch/sbatch.c
-    # Here, we take a random sleep time, by default between 30 and 60 seconds to play nice.
+    # Here, the sleep time is random and lies between `STEPUP_QUEUE_POLLING_MIN`
+    # and `STEPUP_QUEUE_POLLING_MAX` seconds, so that concurrent processes do not poll in step.
 
     # The grace period for an unlisted job counts from the moment this process starts waiting.
     # Measured from the original submission, a job resumed from an older log
@@ -266,9 +267,9 @@ def submit_once_and_wait(
 def _read_or_poll_status(
     wait_since: float,
     jobid: int,
-    cluster: str,
+    cluster: str | None,
     previous_lines: list[str],
-    path_log: str,
+    path_log: Path,
     last_status: str,
     first: bool,
 ) -> tuple[str, bool, bool]:
@@ -285,12 +286,13 @@ def _read_or_poll_status(
     previous_lines
         Lines from an existing log file to be processed first.
         (It will be gradually emptied.)
+    path_log
         The log file to write new polling results to.
     last_status
         The status from the previous iteration.
         If the status does not change, nothing is added to the log file.
     first
-        Whether this is the first call to `_read_or_poll_status()` in this process.
+        When `True`, this is the first call to `_read_or_poll_status()` in this process.
 
     Returns
     -------
@@ -433,7 +435,7 @@ def get_status(jobid: int, cluster: str | None, first: bool) -> tuple[float, str
     cluster
         The cluster to which the job was submitted.
     first
-        Whether this is the first call to `get_status()` in this process.
+        When `True`, this is the first call to `get_status()` in this process.
 
     Returns
     -------
@@ -476,14 +478,14 @@ def cached_run(
     cache_timeout
         The waiting time between two actual calls.
     first
-        Whether this is the first call to `cached_run()` in this process.
+        When `True`, this is the first call to `cached_run()` in this process.
 
     Returns
     -------
     cache_time
         The time when the command was last executed.
     stdout
-        The output of the file, either new or cached.
+        The output of the command, either new or cached.
     returncode
         The return code of the (cached) command.
     called
@@ -527,7 +529,7 @@ def cached_run(
                 )
             if cp.returncode == 0:
                 stdout = cp.stdout
-            # Go the the beginning of the file before truncating.
+            # Go to the beginning of the file before truncating.
             # (Possibly related to issue with zero bytes at start of file.)
             fh.seek(0)
             fh.truncate(0)
@@ -541,7 +543,7 @@ def cached_run(
         return cache_time, fh.read(), returncode, False
 
 
-def make_cache_header(cache_time: float, returncode: int):
+def make_cache_header(cache_time: float, returncode: int) -> str:
     """Prepare a header for the file containing the cached output of a cached execution."""
     # The format string is explicit because `isoformat` omits the microseconds when they are zero,
     # which would shorten the header that `parse_cache_header` slices at fixed positions.
@@ -572,12 +574,12 @@ RE_JOB_ID = re.compile(r"[0-9]+")
 
 
 def parse_sacct_out(sacct_out: str, jobid: int) -> str:
-    """Get the job state for a specific from from the output of ``sacct -o 'jobid,state' -PXn``.
+    """Get the state of a specific job from the output of `sacct -o 'jobid,state' -PXn`.
 
     Parameters
     ----------
     sacct_out
-        A string with the output of ``sacct -o 'jobid,state' -PXn``.
+        A string with the output of `sacct -o 'jobid,state' -PXn`.
     jobid
         The jobid of interest.
 

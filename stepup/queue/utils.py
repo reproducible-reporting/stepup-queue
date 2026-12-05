@@ -88,7 +88,8 @@ def search_jobs(paths: list[Path], console: Console | None = None) -> list[Path]
     paths
         List of directories to search in.
     console
-        Rich console for printing warnings. If None, no warnings are printed.
+        Rich console for printing warnings.
+        When `None`, no warnings are printed.
 
     Returns
     -------

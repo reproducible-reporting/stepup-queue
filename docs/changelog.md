@@ -21,7 +21,7 @@ and this project adheres to [Effort-based Versioning](https://jacobtomlinson.dev
 
 (no changes yet)
 
-## [3.0.0a0][] - 2026-12-01 {: #v3.0.0a0 }
+## [3.0.0][] - 2026-12-05 {: #v3.0.0 }
 
 Compatibility with StepUp Core 4.3, renamed environment variables and clearer error reporting.
 
@@ -32,7 +32,7 @@ Compatibility with StepUp Core 4.3, renamed environment variables and clearer er
 
 ### Changed
 
-- StepUp Core 4.3.0a2 or newer is required.
+- StepUp Core 4.3.0 or newer is required.
 - All environment variables of StepUp Queue now start with `STEPUP_QUEUE_`,
   following the naming convention of StepUp Core for extension packages.
   The old names no longer have an effect and must be renamed as follows:
@@ -339,7 +339,7 @@ It was adapted to integrate well with StepUp Core 3.
 This release also features the `stepup canceljobs` tool, which was not present in Parman.
 
 [Unreleased]: https://github.com/reproducible-reporting/stepup-queue
-[3.0.0a0]: https://github.com/reproducible-reporting/stepup-queue/releases/tag/v3.0.0a0
+[3.0.0]: https://github.com/reproducible-reporting/stepup-queue/releases/tag/v3.0.0
 [2.1.0]: https://github.com/reproducible-reporting/stepup-queue/releases/tag/v2.1.0
 [2.0.1]: https://github.com/reproducible-reporting/stepup-queue/releases/tag/v2.0.1
 [2.0.0]: https://github.com/reproducible-reporting/stepup-queue/releases/tag/v2.0.0

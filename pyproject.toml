@@ -40,7 +40,6 @@ keywords = [
     # snipwise.md END keywords
 ]
 classifiers = [
-    "Development Status :: 4 - Beta",
     "Environment :: Console",
     "Intended Audience :: Education",
     "Intended Audience :: Science/Research",
@@ -57,7 +56,7 @@ classifiers = [
 ]
 dependencies = [
     "rich>=13.0.0",
-    "stepup>=4.3.0a2,<5.0.0a1",
+    "stepup>=4.3.0,<5.0.0a1",
 ]
 dynamic = ["version"]
 
@@ -98,6 +97,8 @@ queue = "stepup.queue.env_vars:env_vars"
 [tool.pytest.ini_options]
 addopts = "-n auto --dist worksteal -W error -W ignore::ResourceWarning"
 asyncio_default_fixture_loop_scope = "function"
+# Stray checkouts in ignored directories, such as `tmp/`, are not collected.
+testpaths = ["tests"]
 timeout = 15
 
 [tool.ruff]
@@ -115,6 +116,7 @@ select = [
     "PLW1514",  # https://docs.astral.sh/ruff/rules/unspecified-encoding/ (preview in ruff 0.17.2)
 ]
 ignore = [
+    "ISC004",  # https://docs.astral.sh/ruff/rules/isc004/
     "PLR0904",  # https://docs.astral.sh/ruff/rules/too-many-public-methods/
     "PLR0911",  # https://docs.astral.sh/ruff/rules/too-many-return-statements/
     "PLR0912",  # https://docs.astral.sh/ruff/rules/too-many-branches/
